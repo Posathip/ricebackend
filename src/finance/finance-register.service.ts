@@ -107,8 +107,9 @@ export class FinanceRegisterService {
   async queue(sourceType: 'ANALYSIS' | 'HEALTH_CERTIFICATE', page: number) {
     const window = { skip: (page - 1) * pageSize, take: pageSize };
     const invoicesOf = async (ids: string[]) => new Map((await this.prisma.financeInvoice.findMany({
-      where: { sourceType, sourceId: { in: ids } }, select: { ...issuedInvoice.select, sourceId: true },
-    })).map(({ sourceId, ...invoice }) => [sourceId, invoice]));
+      where: sourceType === 'ANALYSIS' ? { orderBillId: { in: ids } } : { certificateRegisterId: { in: ids } },
+      select: { ...issuedInvoice.select, orderBillId: true, certificateRegisterId: true },
+    })).map(({ orderBillId, certificateRegisterId, ...invoice }) => [orderBillId ?? certificateRegisterId, invoice]));
     if (sourceType === 'ANALYSIS') {
       const where = { status: 'complete' };
       const [results, total] = await this.prisma.$transaction([

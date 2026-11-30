@@ -34,6 +34,11 @@ type AnalysisBill = Prisma.orderBillGetPayload<{ select: typeof analysisFields }
 const bangkokDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok', dateStyle: 'short' });
 const missingPrice = 'รายการงานวิเคราะห์ยังไม่มีราคาครบ';
 
+/** The invoice column that points at a service source row. */
+export function serviceSourceKey(sourceType: string, sourceId: string): { orderBillId: string } | { certificateRegisterId: string } {
+  return sourceType === 'ANALYSIS' ? { orderBillId: sourceId } : { certificateRegisterId: sourceId };
+}
+
 function money(decimal: Prisma.Decimal | null): string {
   const value = decimal == null ? null : decimal.toNumber();
   if (value == null || !Number.isFinite(value) || value < 0) throw new ConflictException(missingPrice);
@@ -67,7 +72,7 @@ export class FinanceServiceInvoiceService {
 
   async issue(input: ServiceInvoiceInput, previewVersion: string, idempotencyKey: string, actorId: string) {
     const result = await this.prisma.$transaction(async (tx) => {
-      // Serialize issuers of the same source row; the (sourceType, sourceId) unique index is the final guard.
+      // Serialize issuers of the same source row; the unique orderBillId / certificateRegisterId is the final guard.
       if (input.sourceType === 'ANALYSIS') {
         await tx.$queryRaw`SELECT "orderBillID" FROM "orderBill" WHERE "orderBillID" = ${input.sourceId} FOR UPDATE`;
       } else {
@@ -90,7 +95,7 @@ export class FinanceServiceInvoiceService {
       const documentNo = await nextFinanceDocumentNo(tx, 'INVOICE', issuedDate);
       const invoice = await tx.financeInvoice.create({
         data: {
-          sourceType: input.sourceType as FinanceInvoiceSource, sourceId: input.sourceId,
+          sourceType: input.sourceType as FinanceInvoiceSource, ...serviceSourceKey(input.sourceType, input.sourceId),
           previewVersion, idempotencyKey, documentNo, issuedDate, issuedBy: actorId, snapshot,
         },
       });
@@ -104,7 +109,7 @@ export class FinanceServiceInvoiceService {
 
   private findIssued(db: Prisma.TransactionClient, input: ServiceInvoiceInput) {
     return db.financeInvoice.findUnique({
-      where: { sourceType_sourceId: { sourceType: input.sourceType as FinanceInvoiceSource, sourceId: input.sourceId } },
+      where: serviceSourceKey(input.sourceType, input.sourceId),
       include: invoiceRelations,
     });
   }

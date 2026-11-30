@@ -281,11 +281,12 @@ model User {
 }
 
 model orderBill {
-  orderBillID String    @id @default(uuid())
-  status      String // สถานะการชำระเงิน
-  date        DateTime? @db.Timestamptz(3)
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  orderBillID    String          @id @default(uuid())
+  financeInvoice FinanceInvoice?
+  status         String // สถานะการชำระเงิน
+  date           DateTime?       @db.Timestamptz(3)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
 
   // Relations
   physicalAnalyses physicalAnalysis[]
@@ -395,7 +396,8 @@ model packing {
 }
 
 model entireCertificate {
-  entireCertificateID String    @id @default(uuid())
+  entireCertificateID String          @id @default(uuid())
+  financeInvoice      FinanceInvoice?
   orderbillNo         Int?
   certificateType     String?
   shipper             String?
@@ -404,9 +406,9 @@ model entireCertificate {
   note                String?
   shipping            String
   statusAccounting    Boolean
-  date                DateTime? @db.Timestamptz(3)
-  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  date                DateTime?       @db.Timestamptz(3)
+  createdAt           DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 model goDownGroup {
@@ -425,23 +427,26 @@ enum FinanceInvoiceSource {
 }
 
 model FinanceInvoice {
-  id                String                    @id @default(uuid())
-  // JOB invoices link the Request; service invoices keep requestId null and use sourceType + sourceId.
-  requestId         String?                   @unique
-  request           Request?                  @relation(fields: [requestId], references: [requestID], onDelete: Restrict)
-  sourceType        FinanceInvoiceSource      @default(JOB)
-  sourceId          String?
-  idempotencyKey    String                    @unique
-  previewVersion    String
-  documentNo        String                    @unique
-  issuedDate        String
-  issuedBy          String
-  snapshot          Json
-  billingLine       FinanceBillingLine?
-  receiptAllocation FinanceReceiptAllocation?
-  createdAt         DateTime                  @default(now()) @db.Timestamptz(3)
+  id                    String                    @id @default(uuid())
+  // Exactly one source per invoice, matching sourceType (CHECK in migration): JOB → Request,
+  // ANALYSIS → orderBill, HEALTH_CERTIFICATE → entireCertificate.
+  requestId             String?                   @unique
+  request               Request?                  @relation(fields: [requestId], references: [requestID], onDelete: Restrict)
+  orderBillId           String?                   @unique
+  orderBill             orderBill?                @relation(fields: [orderBillId], references: [orderBillID], onDelete: Restrict)
+  certificateRegisterId String?                   @unique
+  certificateRegister   entireCertificate?        @relation(fields: [certificateRegisterId], references: [entireCertificateID], onDelete: Restrict)
+  sourceType            FinanceInvoiceSource      @default(JOB)
+  idempotencyKey        String                    @unique
+  previewVersion        String
+  documentNo            String                    @unique
+  issuedDate            String
+  issuedBy              String
+  snapshot              Json
+  billingLine           FinanceBillingLine?
+  receiptAllocation     FinanceReceiptAllocation?
+  createdAt             DateTime                  @default(now()) @db.Timestamptz(3)
 
-  @@unique([sourceType, sourceId])
   @@index([issuedDate])
 }
 

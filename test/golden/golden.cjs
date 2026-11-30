@@ -274,7 +274,23 @@ function diff(a, b, p = '$', out = []) {
 
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
-  if (cmd === 'capture') {
+  if (cmd === 'capture-reads') {
+    // Only the final read-out: used after migrating a DB that already holds a full old-code run.
+    await login(process.env.FINANCE_E2E_EMAIL ?? 'rice-finance@example.test', process.env.FINANCE_E2E_PASSWORD ?? 'RiceF2026');
+    const admin = await login(process.env.FINANCE_E2E_EMAIL ?? 'rice-finance@example.test', process.env.FINANCE_E2E_PASSWORD ?? 'RiceF2026');
+    const out = [];
+    for (const r of reads('after')) {
+      const res = await call(r.m, r.u, admin);
+      out.push({ name: `${r.tag} ${r.u}`, method: r.m, url: r.u, req: undefined, status: res.status, body: res.body });
+    }
+    fs.writeFileSync(args[0], JSON.stringify(normalise(out), null, 1));
+    console.log(`captured ${out.length} reads → ${args[0]}`);
+  } else if (cmd === 'after-reads') {
+    // Extract the 'after' reads of a full capture, for comparison with capture-reads.
+    const doc = JSON.parse(fs.readFileSync(args[0], 'utf8')).filter((s) => s.name.startsWith('after '))
+      .map((s) => ({ ...s, req: undefined }));
+    fs.writeFileSync(args[1], JSON.stringify(doc, null, 1));
+  } else if (cmd === 'capture') {
     const doc = normalise(await capture());
     fs.mkdirSync(path.dirname(path.resolve(args[0])), { recursive: true });
     fs.writeFileSync(args[0], JSON.stringify(doc, null, 1));
