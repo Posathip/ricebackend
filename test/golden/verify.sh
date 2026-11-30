@@ -35,6 +35,7 @@ step "jest + finance API"
 ./test/golden/reset-db.sh >/dev/null || exit 1
 npx jest 2>&1 | grep -E "^Tests:|FAIL" ; [ "${PIPESTATUS[0]}" -eq 0 ] || fail jest
 node --test test/finance.local.cjs 2>&1 | grep -E "^ℹ (pass|fail)|^✖" ; [ "${PIPESTATUS[0]}" -eq 0 ] || fail finance
+node --test test/db-refactor.local.cjs 2>&1 | grep -E "^ℹ (pass|fail)|^✖" ; [ "${PIPESTATUS[0]}" -eq 0 ] || fail "declared changes"
 
 step "web typecheck + Playwright"
 ./test/golden/reset-db.sh >/dev/null || exit 1

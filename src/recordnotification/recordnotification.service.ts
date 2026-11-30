@@ -438,7 +438,7 @@ export class RecordnotificationService {
     staffNameById: Map<string, string | null>,
     description: Description | undefined,
     request: Request | undefined,
-  ): Prisma.validate_Check_WeightUpdateManyMutationInput {
+  ): Prisma.validate_Check_WeightUncheckedUpdateManyInput {
     // Fields from description/request are only overwritten when the source row exists.
     return {
       status: false,
