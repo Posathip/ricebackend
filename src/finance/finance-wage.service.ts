@@ -24,7 +24,7 @@ function weightOf(job: WageJob) {
   if (!weights.length || weights.length !== job.descriptions.length ||
       job.descriptions.some((row) => !descriptionIds.has(row.descriptionID)) ||
       weights.some((row) => !row.status || row.staffID !== job.staffID || row.totalNetWeight == null ||
-        !Number.isFinite(row.totalNetWeight) || row.totalNetWeight <= 0)) return null;
+        !row.totalNetWeight.isFinite() || row.totalNetWeight.lte(0))) return null;
   return weights.reduce((sum, row) => sum.plus(row.totalNetWeight!), new Prisma.Decimal(0)).div(1000).toString();
 }
 

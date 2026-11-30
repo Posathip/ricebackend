@@ -34,7 +34,8 @@ type AnalysisBill = Prisma.orderBillGetPayload<{ select: typeof analysisFields }
 const bangkokDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok', dateStyle: 'short' });
 const missingPrice = 'รายการงานวิเคราะห์ยังไม่มีราคาครบ';
 
-function money(value: number | null): string {
+function money(decimal: Prisma.Decimal | null): string {
+  const value = decimal == null ? null : decimal.toNumber();
   if (value == null || !Number.isFinite(value) || value < 0) throw new ConflictException(missingPrice);
   return String(value);
 }
@@ -47,7 +48,7 @@ function analysisLines(bill: AnalysisBill): FeeLine[] {
     ...bill.sellingLiquids.flatMap((row) => [
       [row.numberNo1, row.pricePerUnitNo1, row.totalPriceNo1],
       [row.numberNo2, row.pricePerUnitNo2, row.totalPriceNo2],
-    ].filter(([count]) => count != null && count > 0)
+    ].filter(([count]) => count != null && count.gt(0))
       .map(([count, rate, total]) => feeLine('จำหน่ายน้ำยา', money(count), 'หน่วย', money(rate), money(total)))),
   ];
   if (!lines.length) throw new ConflictException(missingPrice);

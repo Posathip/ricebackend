@@ -26,19 +26,19 @@ model DataFromGoverment {
   companyTax         String
   telephone          String?
   product            String
-  issueDate          DateTime
-  expiredDate        DateTime
-  exportDate         DateTime?
+  issueDate          DateTime        @db.Timestamptz(3)
+  expiredDate        DateTime        @db.Timestamptz(3)
+  exportDate         DateTime?       @db.Timestamptz(3)
   buyerCountry       String
   destinationCountry String
   exportBy           String?
   vehicle            String
   portName           String
   currency           String
-  exchangeRate       Float
+  exchangeRate       Decimal         @db.Decimal(18, 6)
   permitConditions   String
-  createdAt          DateTime        @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt          DateTime        @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt          DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
   licenseDetails     LicenseDetail[]
 }
 
@@ -47,25 +47,25 @@ model LicenseDetail {
   permitId                 String
   permit                   DataFromGoverment @relation(fields: [permitId], references: [dataID])
   licenseNumber            String?
-  netWeightW               Float?
+  netWeightW               Decimal?          @db.Decimal(18, 6)
   tariffType               String?
-  netWeightTON             Float?
+  netWeightTON             Decimal?          @db.Decimal(18, 6)
   netWeightUnit            String?
-  netWeightKGM             Float?
+  netWeightKGM             Decimal?          @db.Decimal(18, 6)
   netWeightUnitKGM         String?
   quantity                 Int?
   quantityUnit             String?
-  pricePerUnit             Float?
+  pricePerUnit             Decimal?          @db.Decimal(18, 6)
   currencyPerTON           String?
-  fob                      Float?
-  price                    Float?
+  fob                      Decimal?          @db.Decimal(18, 6)
+  price                    Decimal?          @db.Decimal(18, 6)
   incoterms                String?
   productDescription       String?
   productDescriptionNotCut String?
   bufferRemain             BufferRemain?
   descriptions             Description[]
-  createdAt                DateTime          @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt                DateTime          @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt                DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
 
   @@index([permitId])
 }
@@ -85,8 +85,8 @@ model Company {
   companyNameEN      String
   companyNameTH      String
   companyDescription String
-  createdAt          DateTime           @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt          DateTime           @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 model Request {
@@ -94,8 +94,8 @@ model Request {
   companyName          String //ชื่อผู้ส่งออก
   companyNameEng       String?
   requestBy            String //ผู้ขอตรวจสอบ
-  requestDate          DateTime //วันที่ส่งคำขอ
-  shippingDateTime     DateTime //วันเวลาที่จะบรรลุ
+  requestDate          DateTime @db.Timestamptz(3) //วันที่ส่งคำขอ
+  shippingDateTime     DateTime @db.Timestamptz(3) //วันเวลาที่จะบรรลุ
   surveyLocateNameThai String //สถานที่ตรวจสอบ
   surveyLocateNameEng  String //สถานที่ตรวจสอบ ภาษาอังกฤษ
   surveyPaidBy         String //เรียกเก็บเงิน
@@ -114,10 +114,10 @@ model Request {
   specialJob         String? // งานพิเศษ
   staffID            String? // พนักงานที่รับผิดชอบ
   staff              staff?    @relation(fields: [staffID], references: [staffID], onDelete: Restrict)
-  startTimeOperation DateTime? // เวลาเริ่มปฏิบัติงาน
-  stopTimeOperation  DateTime? // เวลาสิ้นสุดปฏิบัติงาน
-  createdAt          DateTime  @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt          DateTime  @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  startTimeOperation DateTime? @db.Timestamptz(3) // เวลาเริ่มปฏิบัติงาน
+  stopTimeOperation  DateTime? @db.Timestamptz(3) // เวลาสิ้นสุดปฏิบัติงาน
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
 
   continuationOfId      String?
   continuationOf        Request?                @relation("RequestContinuation", fields: [continuationOfId], references: [requestID], onDelete: SetNull)
@@ -136,11 +136,11 @@ model BufferRemain {
   bufferRemainID     String        @id @default(uuid())
   licenseDetailID    String        @unique
   licenseDetail      LicenseDetail @relation(fields: [licenseDetailID], references: [licenseDetailID], onDelete: Restrict)
-  MaximumWeight      Float?
-  remainNetWeightKGM Float?
+  MaximumWeight      Decimal?      @db.Decimal(18, 6)
+  remainNetWeightKGM Decimal?      @db.Decimal(18, 6)
 
-  createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 model Description {
@@ -154,16 +154,16 @@ model Description {
   licenseNumber   String // เลขที่ใบอนุญาต
   licenseDetailID String? // link ไป BufferRemain
   licenseDetail   LicenseDetail? @relation(fields: [licenseDetailID], references: [licenseDetailID], onDelete: Restrict)
-  quantity        Float
+  quantity        Decimal        @db.Decimal(18, 6)
   quantityUnit    String //ชนิดกระสอบ
-  grossWeight     Float
-  netWeightKGM    Float?
-  netWeightW      Float?
-  netWeightTON    Float?
+  grossWeight     Decimal        @db.Decimal(18, 6)
+  netWeightKGM    Decimal?       @db.Decimal(18, 6)
+  netWeightW      Decimal?       @db.Decimal(18, 6)
+  netWeightTON    Decimal?       @db.Decimal(18, 6)
   index           Int?
 
-  createdAt             DateTime                @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt             DateTime                @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt             DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                @default(now()) @updatedAt @db.Timestamptz(3)
   validate_Check_Weight validate_Check_Weight[]
 
   @@index([requestId])
@@ -179,17 +179,17 @@ model validate_Check_Weight {
   staffName        String?
   status           Boolean
   supplierName     String?
-  time             DateTime?
+  time             DateTime? @db.Timestamptz(3)
   // vesselName        String?
-  noOfBags         Float?
-  grossWeight      Float?
-  netWeightW       Float?
-  netWeightTon     Float?
-  totalGrossWeight Float?
-  totalNetWeight   Float?
-  totalTareWeight  Float?
-  remainWeight     Float?
-  weightPerTon     Float?
+  noOfBags         Decimal?  @db.Decimal(18, 6)
+  grossWeight      Decimal?  @db.Decimal(18, 6)
+  netWeightW       Decimal?  @db.Decimal(18, 6)
+  netWeightTon     Decimal?  @db.Decimal(18, 6)
+  totalGrossWeight Decimal?  @db.Decimal(18, 6)
+  totalNetWeight   Decimal?  @db.Decimal(18, 6)
+  totalTareWeight  Decimal?  @db.Decimal(18, 6)
+  remainWeight     Decimal?  @db.Decimal(18, 6)
+  weightPerTon     Decimal?  @db.Decimal(18, 6)
   goDown           String?
   loadingDetails   String?
   specialJob       String? // งานพิเศษ
@@ -198,13 +198,13 @@ model validate_Check_Weight {
   note        String?
   vehicleName String?
   riceName    String?
-  quantity    Float?
+  quantity    Decimal? @db.Decimal(18, 6)
 
   descriptionID String
   requestID     String
 
-  createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 
   request     Request           @relation(fields: [requestID], references: [requestID])
   description Description       @relation(fields: [descriptionID], references: [descriptionID])
@@ -234,22 +234,22 @@ model certificatesheet {
   surveyLocateNameThai    String?
   portName                String? // ท่าเรือ
   destination             String? // ประเทศปลายทาง
-  netWeightTON            Float?
+  netWeightTON            Decimal?  @db.Decimal(18, 6)
   riceType                String?
   note                    String?
-  dateCertificate         DateTime?
-  quantity                Float?
+  dateCertificate         DateTime? @db.Timestamptz(3)
+  quantity                Decimal?  @db.Decimal(18, 6)
   unit                    String?
   descriptionOfGoodsLine1 String?
   descriptionOfGoodsLine2 String?
   descriptionOfGoodsLine3 String?
   packing                 String?
-  unitKGS_Nett            Float?
+  unitKGS_Nett            Decimal?  @db.Decimal(18, 6)
   marks                   String?
   shipper                 String?
   goDown                  String? //Place of Loading
-  dateOfLoading           DateTime?
-  dateCheckWeight         DateTime?
+  dateOfLoading           DateTime? @db.Timestamptz(3)
+  dateCheckWeight         DateTime? @db.Timestamptz(3)
   shippingPort            String?
   carryingVessel          String?
   qualityLine1            String?
@@ -258,14 +258,14 @@ model certificatesheet {
   packingLine2            String?
   packingLine3            String?
   weight                  String?
-  totalGrossWeight        Float?
-  totalTareWeight         Float?
-  totalNettWeight         Float?
+  totalGrossWeight        Decimal?  @db.Decimal(18, 6)
+  totalTareWeight         Decimal?  @db.Decimal(18, 6)
+  totalNettWeight         Decimal?  @db.Decimal(18, 6)
   status                  Boolean
   applyGodown             Boolean?
 
-  createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
   // @@map("certificatesheet")
 
   @@index([dateCheckWeight])
@@ -276,16 +276,16 @@ model User {
   email         String   @unique
   hashpassword  String
   roleUserLevel String //Root-Admin,Super-Admin,Subroot-Admin,"User" 
-  createdAt     DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt     DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 model orderBill {
   orderBillID String    @id @default(uuid())
   status      String // สถานะการชำระเงิน
-  date        DateTime?
-  createdAt   DateTime  @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt   DateTime  @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  date        DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
 
   // Relations
   physicalAnalyses physicalAnalysis[]
@@ -299,15 +299,15 @@ model physicalAnalysis {
   orderBill          orderBill @relation(fields: [orderBillID], references: [orderBillID], onDelete: Cascade)
 
   orderNo          String
-  date             DateTime
+  date             DateTime @db.Timestamptz(3)
   companyName      String
   physicalAnalysis Boolean
   physicalChemical String[]
-  totalPrice       Float?
+  totalPrice       Decimal? @db.Decimal(18, 6)
   note             String?
 
-  createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 model extraInvoice {
@@ -317,14 +317,14 @@ model extraInvoice {
 
   orderNo      String
   companyName  String
-  numberSample Float?
-  pricePerUnit Float?
-  totalPrice   Float?
+  numberSample Decimal? @db.Decimal(18, 6)
+  pricePerUnit Decimal? @db.Decimal(18, 6)
+  totalPrice   Decimal? @db.Decimal(18, 6)
   note         String?
-  date         DateTime
+  date         DateTime @db.Timestamptz(3)
 
-  createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 model surveyName {
@@ -335,8 +335,8 @@ model surveyName {
   surveyNameTH  String
   goDownGroupID String?
   goDownGroup   goDownGroup? @relation(fields: [goDownGroupID], references: [goDownGroupID])
-  createdAt     DateTime     @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt     DateTime     @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 model staff {
@@ -350,8 +350,8 @@ model staff {
   email           String                  @unique
   phone           String?
   position        String?
-  createdAt       DateTime                @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt       DateTime                @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt       DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime                @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 model sellingLiquids {
@@ -361,17 +361,17 @@ model sellingLiquids {
 
   orderNo         String
   companyName     String
-  date            DateTime
+  date            DateTime @db.Timestamptz(3)
   liquidsBoolean  Boolean
-  numberNo1       Float?
-  pricePerUnitNo1 Float?
-  totalPriceNo1   Float?
-  numberNo2       Float?
-  pricePerUnitNo2 Float?
-  totalPriceNo2   Float?
+  numberNo1       Decimal? @db.Decimal(18, 6)
+  pricePerUnitNo1 Decimal? @db.Decimal(18, 6)
+  totalPriceNo1   Decimal? @db.Decimal(18, 6)
+  numberNo2       Decimal? @db.Decimal(18, 6)
+  pricePerUnitNo2 Decimal? @db.Decimal(18, 6)
+  totalPriceNo2   Decimal? @db.Decimal(18, 6)
 
-  createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 model riceManage {
@@ -382,16 +382,16 @@ model riceManage {
   riceCode1    String?
   riceCode2    String?
   riceType     String?
-  createdAt    DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt    DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 model packing {
   packingID   String   @id @default(uuid())
   packingName String?
   unit        String?
-  createdAt   DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt   DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 model entireCertificate {
@@ -404,9 +404,9 @@ model entireCertificate {
   note                String?
   shipping            String
   statusAccounting    Boolean
-  date                DateTime?
-  createdAt           DateTime  @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt           DateTime  @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  date                DateTime? @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 model goDownGroup {
@@ -414,8 +414,8 @@ model goDownGroup {
   goDownGroupName String?
   goDownColor     String?
   surveyNames     surveyName[]
-  createdAt       DateTime     @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt       DateTime     @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
 }
 
 enum FinanceInvoiceSource {
@@ -439,7 +439,7 @@ model FinanceInvoice {
   snapshot          Json
   billingLine       FinanceBillingLine?
   receiptAllocation FinanceReceiptAllocation?
-  createdAt         DateTime                  @default(now())
+  createdAt         DateTime                  @default(now()) @db.Timestamptz(3)
 
   @@unique([sourceType, sourceId])
   @@index([issuedDate])
@@ -460,7 +460,7 @@ model FinanceBillingNote {
   issuedDate String
   dueDate    String
   issuedBy   String
-  paidAt     DateTime?
+  paidAt     DateTime?            @db.Timestamptz(3)
   paidBy     String?
   totals     Json
   lines      FinanceBillingLine[]
@@ -534,7 +534,7 @@ model FinanceAdvance {
   amount         Decimal  @db.Decimal(11, 2)
   idempotencyKey String
   actorId        String
-  createdAt      DateTime @default(now())
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([actorId, idempotencyKey])
   @@index([staffId, date])

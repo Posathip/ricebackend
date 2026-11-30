@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Description, Prisma, Request, validate_Check_Weight } from '@prisma/client';
+import { nonZeroOrNull } from 'src/common/decimal';
 import { PrismaService } from 'prisma/prisma.service';
 import { buildLicenseHistory, LicenseHistoryResponse } from 'src/common/license-history';
 import { assertOperationTimeRange, parseOperationTime } from 'src/common/operation-time';
@@ -71,7 +72,7 @@ export interface MessageDataResponse<T> {
   data: T;
 }
 
-export type CheckWeightDetailResult = CheckWeightDetail & { remainNetWeightKGM: number | null };
+export type CheckWeightDetailResult = CheckWeightDetail & { remainNetWeightKGM: Prisma.Decimal | null };
 
 export type CheckWeightByDateResult = Omit<CheckWeightByDate, 'request'> & {
   request: Partial<CheckWeightByDate['request']> & { companyName: string; companyNameEn: string };
@@ -223,8 +224,8 @@ export class RecordnotificationService {
 
         const newRemain = this.calculateNewRemain(
           checkWeight,
-          bufferRemain.remainNetWeightKGM ?? 0,
-          dto.totalNetWeight || 0,
+          bufferRemain.remainNetWeightKGM ?? new Prisma.Decimal(0),
+          new Prisma.Decimal(dto.totalNetWeight || 0),
         );
 
         const updated = await tx.validate_Check_Weight.update({ where: { checkWeightID }, data: dto });
@@ -482,10 +483,10 @@ export class RecordnotificationService {
       specialJob: dto.specialJob || null,
       vehicleName: description?.vehicleName || null,
       riceName: description?.riceType || null,
-      noOfBags: description?.quantity || null,
-      grossWeight: description?.grossWeight || null,
-      netWeightW: description?.netWeightW || null,
-      netWeightTon: description?.netWeightTON || null,
+      noOfBags: nonZeroOrNull(description?.quantity),
+      grossWeight: nonZeroOrNull(description?.grossWeight),
+      netWeightW: nonZeroOrNull(description?.netWeightW),
+      netWeightTon: nonZeroOrNull(description?.netWeightTON),
       goDown: request?.portName || null,
       time: request?.shippingDateTime || null,
       supplierName: request?.companyName || null,
@@ -504,12 +505,12 @@ export class RecordnotificationService {
    */
   private calculateNewRemain(
     checkWeight: CheckWeightWithRelations,
-    currentRemain: number,
-    newTotalNetWeight: number,
-  ): number {
+    currentRemain: Prisma.Decimal,
+    newTotalNetWeight: Prisma.Decimal,
+  ): Prisma.Decimal {
     const isFirstUpdate = !checkWeight.status;
 
-    if (isFirstUpdate && currentRemain <= 0) {
+    if (isFirstUpdate && currentRemain.lte(0)) {
       throw new BadRequestException(
         'Cannot update check weight data because remainNetWeightKGM is zero or negative',
       );
@@ -517,10 +518,10 @@ export class RecordnotificationService {
 
     const weightToSubtract = isFirstUpdate
       ? newTotalNetWeight
-      : newTotalNetWeight - (checkWeight.totalNetWeight || 0);
-    const newRemain = currentRemain - weightToSubtract;
+      : newTotalNetWeight.minus(checkWeight.totalNetWeight ?? 0);
+    const newRemain = currentRemain.minus(weightToSubtract);
 
-    if (newRemain < 0) {
+    if (newRemain.lt(0)) {
       throw new BadRequestException(
         isFirstUpdate
           ? 'Cannot update: totalNetWeight exceeds remaining remainNetWeightKGM'
@@ -536,9 +537,9 @@ export class RecordnotificationService {
     updated: validate_Check_Weight,
   ): Promise<void> {
     const weights = {
-      totalGrossWeight: updated.totalGrossWeight || 0,
-      totalTareWeight: updated.totalTareWeight || 0,
-      totalNettWeight: updated.totalNetWeight || 0,
+      totalGrossWeight: updated.totalGrossWeight ?? 0,
+      totalTareWeight: updated.totalTareWeight ?? 0,
+      totalNettWeight: updated.totalNetWeight ?? 0,
     };
 
     if (original.status) {
@@ -560,7 +561,7 @@ export class RecordnotificationService {
         portName: request.portName || '',
         destination: description?.destination || '',
         riceType: description?.riceType || '',
-        quantity: description?.quantity || 0,
+        quantity: description?.quantity ?? 0,
         shipper: request.requestBy || '',
         dateCheckWeight: request.requestDate || new Date(),
         marks: DEFAULT_CERTIFICATE_MARKS,

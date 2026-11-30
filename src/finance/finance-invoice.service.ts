@@ -39,7 +39,7 @@ export function confirmedWeightKg(job: WeighedJob): Prisma.Decimal | null {
   const ids = new Set(weights.map((weight) => weight.descriptionID));
   if (!descriptions.length || weights.length !== descriptions.length ||
     descriptions.some((item) => !ids.has(item.descriptionID)) ||
-    weights.some((item) => !item.status || item.totalNetWeight == null || !Number.isFinite(item.totalNetWeight) || item.totalNetWeight <= 0)) {
+    weights.some((item) => !item.status || item.totalNetWeight == null || !item.totalNetWeight.isFinite() || item.totalNetWeight.lte(0))) {
     return null;
   }
   return weights.reduce((sum, item) => sum.plus(item.totalNetWeight!), new Prisma.Decimal(0));

@@ -8,7 +8,8 @@ const RULES = {
   P0: [],
   P1: [],
   P2: [],
-  P3: [],
+  // Float → Decimal(18,6): values equal at 6 decimal places (e.g. 80.00000000000114 vs 80).
+  P3: [(key, value) => [key, typeof value === 'number' ? Math.round(value * 1e6) / 1e6 : value]],
   P4: [],
   P5: [],
 };

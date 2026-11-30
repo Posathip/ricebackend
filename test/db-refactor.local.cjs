@@ -22,3 +22,24 @@ test('P2: a staff member who still has jobs cannot be deleted (409) and stays li
   const after = await (await fetch(base + '/admin/getallstaff', { headers })).json();
   assert.ok((Array.isArray(after) ? after : after.data).some((s) => s.staffID === checker.staffID));
 });
+
+test('P3: createdAt is the real instant (was Bangkok wall-clock read as UTC, +7 h)', async () => {
+  const headers = await signIn();
+  const before = Date.now();
+  const res = await fetch(base + '/entirecertificate/postdata', {
+    method: 'POST', headers,
+    body: JSON.stringify({ orderbillNo: 99901, certificateType: 'CO', shipping: 'MV CLOCK', statusAccounting: false }),
+  });
+  assert.equal(res.status, 201);
+  const created = new Date((await res.json()).data.createdAt).getTime();
+  assert.ok(Math.abs(created - before) < 120_000, `createdAt off by ${(created - before) / 3_600_000} h`);
+});
+
+test('P3: values outside the allowed lists are rejected with 400', async () => {
+  const headers = await signIn();
+  const res = await fetch(base + '/entirecertificate/postdata', {
+    method: 'POST', headers,
+    body: JSON.stringify({ orderbillNo: 99902, certificateType: 'XX', shipping: 'MV CHECK', statusAccounting: false }),
+  });
+  assert.equal(res.status, 400);
+});

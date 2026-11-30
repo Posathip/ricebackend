@@ -37,14 +37,14 @@ type LicenseHistoryRow = Prisma.validate_Check_WeightGetPayload<{ select: typeof
 type GovernmentLicense = Prisma.DataFromGovermentGetPayload<{ select: typeof GOVERNMENT_LICENSE_SELECT }>;
 
 interface BufferRemainSummary {
-  remainNetWeightKGM: number | null;
-  MaximumWeight: number | null;
+  remainNetWeightKGM: Prisma.Decimal | null;
+  MaximumWeight: Prisma.Decimal | null;
 }
 
 export interface LicenseHistoryRecord {
   jobID: number | null;
-  quantity: number | null;
-  totalNetWeight: number | null;
+  quantity: Prisma.Decimal | null;
+  totalNetWeight: Prisma.Decimal | null;
   loadingDetails: string | null;
   riceName: string | null;
   vehicleName: string | undefined;
@@ -58,8 +58,8 @@ export interface LicenseHistoryRecord {
 export interface LicenseHistoryGroup {
   licenseIndex: number;
   licenseDetailID: string;
-  remainNetWeightKGM: number | null;
-  maximumWeight: number | null;
+  remainNetWeightKGM: Prisma.Decimal | null;
+  maximumWeight: Prisma.Decimal | null;
   records: LicenseHistoryRecord[];
 }
 

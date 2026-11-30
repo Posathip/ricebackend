@@ -12,6 +12,7 @@ import { jwt_Access_Secret } from './config/app.config';
 import fastifyCookie from '@fastify/cookie';
 import * as cookieParser from 'cookie-parser';
 import { ValidationPipe } from '@nestjs/common';
+import { DecimalJsonInterceptor } from './common/decimal-json.interceptor';
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
@@ -29,6 +30,7 @@ async function bootstrap() {
     credentials: true,
   });
   app.use(cookieParser());
+  app.useGlobalInterceptors(new DecimalJsonInterceptor());
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, //stripp properties
