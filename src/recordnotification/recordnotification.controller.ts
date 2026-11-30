@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, ParseArrayPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Logger, ParseArrayPipe, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { validate_Check_Weight } from '@prisma/client';
 import { LicenseHistoryResponse } from 'src/common/license-history';
@@ -91,7 +92,7 @@ export class RecordnotificationController {
             specialJob: 'A',
             statusContinue: 'ต่อ',
             startTimeOperation: '2026-11-19T08:30:00.000+07:00',
-            stopTimeOperation: '2026-11-19T11:45:00.000+07:00',
+            stopTimeOperation: '2026-11-19T11:30:00.000+07:00',
             note: '',
           },
         ],
@@ -121,10 +122,18 @@ export class RecordnotificationController {
   @ApiResponse({ status: 400, description: 'Validation error per item (e.g. "[0].jobID must be an integer number") / staffID not found / same jobID for two requests / stop before start' })
   @ApiResponse({ status: 409, description: 'jobID already used by another request' })
   @Post('postdata')
-  processCheckWeights(
+  async processCheckWeights(
     @Body(new ParseArrayPipe({ items: ValidateCheckWeightDto, whitelist: true })) dtoList: ValidateCheckWeightDto[],
+    @Req() request: FastifyRequest & { user: { id: string } },
   ): Promise<ProcessCheckWeightResult> {
-    return this.recordnotificationService.processCheckWeights(dtoList);
+    const result = await this.recordnotificationService.processCheckWeights(dtoList);
+    const jobRequestIds = new Set(dtoList
+      .filter((dto) => dto.startTimeOperation != null || dto.stopTimeOperation != null)
+      .map((dto) => dto.requestID));
+    if (jobRequestIds.size > 0) {
+      Logger.log({ jobRequestIds: [...jobRequestIds], actorId: request.user.id, requestId: request.id }, 'OperationTime');
+    }
+    return result;
   }
 
   @UseGuards(JwtAuthGuard)

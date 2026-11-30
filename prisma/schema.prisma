@@ -67,7 +67,17 @@ model LicenseDetail {
   updatedAt          DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
 
+enum FinanceMembership {
+  MEMBER
+  NON_MEMBER
+}
+
 model Company {
+  customerCode       String?
+  membershipStatus   FinanceMembership?
+  billingAddress     String?
+  billingTaxId       String?
+  billingBranch      String?
   companyID          String   @id @default(uuid())
   companyNameEN      String
   companyNameTH      String
@@ -105,8 +115,16 @@ model Request {
 createdAt            DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
   updatedAt            DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
   
+  continuationOfId     String?
+  continuationOf       Request? @relation("RequestContinuation", fields: [continuationOfId], references: [requestID], onDelete: SetNull)
+  continuations        Request[] @relation("RequestContinuation")
+  financeInvoice        FinanceInvoice?
   descriptions          Description[]
   validate_Check_Weight validate_Check_Weight[]
+
+  @@index([continuationOfId])
+  @@index([shippingDateTime, jobID])
+
 }
 
 model BufferRemain {
@@ -309,6 +327,8 @@ model surveyName {
   updatedAt     DateTime    @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
 model staff {
+  financeAdvances FinanceAdvance[]
+  fundMemberNo String?
   staffID    String   @id @default(uuid())
   staffNo   Int    @unique 
   staffName  String?
@@ -388,4 +408,124 @@ model goDownGroup {
   surveyNames     surveyName[]
   createdAt       DateTime     @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
   updatedAt       DateTime     @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+}
+
+enum FinanceInvoiceSource {
+  JOB
+  ANALYSIS
+  HEALTH_CERTIFICATE
+}
+
+model FinanceInvoice {
+  id             String   @id @default(uuid())
+  // JOB invoices link the Request; service invoices keep requestId null and use sourceType + sourceId.
+  requestId      String?  @unique
+  request        Request? @relation(fields: [requestId], references: [requestID], onDelete: Restrict)
+  sourceType     FinanceInvoiceSource @default(JOB)
+  sourceId       String?
+  idempotencyKey String   @unique
+  previewVersion String
+  documentNo     String   @unique
+  issuedDate     String
+  issuedBy       String
+  snapshot       Json
+  billingLine    FinanceBillingLine?
+  receiptAllocation FinanceReceiptAllocation?
+  createdAt      DateTime @default(now())
+
+  @@unique([sourceType, sourceId])
+}
+
+model FinanceDocumentCounter {
+  documentType String
+  issuedDate   String
+  lastNumber   Int
+
+  @@id([documentType, issuedDate])
+}
+
+model FinanceBillingNote {
+  id          String   @id @default(uuid())
+  documentNo  String   @unique
+  issuedDate  String
+  dueDate     String
+  issuedBy    String
+  paidAt      DateTime?
+  paidBy      String?
+  totals      Json
+  lines       FinanceBillingLine[]
+  receipts    FinanceReceipt[]
+}
+
+model FinanceBillingLine {
+  billingNoteId String
+  invoiceId     String   @unique
+  billingNote   FinanceBillingNote @relation(fields: [billingNoteId], references: [id], onDelete: Restrict)
+  invoice       FinanceInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@id([billingNoteId, invoiceId])
+}
+
+enum FinancePaymentMethod {
+  CHECK
+  CASH
+  TRANSFER
+}
+
+model FinanceReceipt {
+  id             String                @id @default(uuid())
+  documentNo     String                @unique
+  issuedDate     String
+  receivedDate   String
+  issuedBy       String
+  paymentMethod  FinancePaymentMethod
+  total          Decimal               @db.Decimal(14, 2)
+  billingNoteId  String?
+  billingNote    FinanceBillingNote?   @relation(fields: [billingNoteId], references: [id], onDelete: Restrict)
+  allocations    FinanceReceiptAllocation[]
+  remittanceLine FinanceRemittanceLine?
+
+  @@index([issuedDate, documentNo])
+}
+
+model FinanceReceiptAllocation {
+  receiptId String
+  invoiceId String @unique
+  amount    Decimal @db.Decimal(14, 2)
+  receipt   FinanceReceipt @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  invoice   FinanceInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@id([receiptId, invoiceId])
+}
+
+model FinanceRemittance {
+  id           String   @id @default(uuid())
+  documentNo   String   @unique
+  issuedDate   String
+  issuedBy     String
+  methodTotals Json
+  lines        FinanceRemittanceLine[]
+}
+
+model FinanceRemittanceLine {
+  remittanceId String
+  receiptId    String @unique
+  remittance   FinanceRemittance @relation(fields: [remittanceId], references: [id], onDelete: Restrict)
+  receipt      FinanceReceipt @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+
+  @@id([remittanceId, receiptId])
+}
+
+model FinanceAdvance {
+  id             String   @id @default(uuid())
+  staffId        String
+  staff          staff    @relation(fields: [staffId], references: [staffID], onDelete: Restrict)
+  date           DateTime @db.Date
+  amount         Decimal  @db.Decimal(11, 2)
+  idempotencyKey String
+  actorId        String
+  createdAt      DateTime @default(now())
+
+  @@unique([actorId, idempotencyKey])
+  @@index([staffId, date])
 }

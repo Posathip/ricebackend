@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Description, Prisma, Request, validate_Check_Weight } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 import { buildLicenseHistory, LicenseHistoryResponse } from 'src/common/license-history';
+import { assertOperationTimeRange, parseOperationTime } from 'src/common/operation-time';
 import { rethrowAsHttpException } from 'src/common/service-error';
 import { UpdateCheckWeightData, ValidateCheckWeightDto } from 'src/dto/recordNoti.dto';
 
@@ -11,6 +12,7 @@ const DEFAULT_CERTIFICATE_MARKS = 'xxxxxxx';
 const COMPANY_SUFFIX_PATTERN = /จำกัด/g;
 const DECIMAL_RADIX = 10;
 const PRISMA_UNIQUE_VIOLATION = 'P2002';
+const PRISMA_TRANSACTION_CONFLICT = 'P2034';
 /** Bulk check-weight processing runs many writes in one transaction — allow more than Prisma's 5s default. */
 const BULK_TRANSACTION_TIMEOUT_MS = 30_000;
 
@@ -249,7 +251,7 @@ export class RecordnotificationService {
     try {
       const result = await this.prisma.$transaction(
         (tx) => this.processCheckWeightsInTransaction(tx, dtoList),
-        { timeout: BULK_TRANSACTION_TIMEOUT_MS },
+        { timeout: BULK_TRANSACTION_TIMEOUT_MS, isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
       console.log('[RecordnotificationService.processCheckWeights] result:', result);
       return result;
@@ -260,6 +262,9 @@ export class RecordnotificationService {
           'RecordnotificationService.processCheckWeights',
           new ConflictException('jobID is already used by another request'),
         );
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === PRISMA_TRANSACTION_CONFLICT) {
+        throw new ConflictException('The jobs changed while they were being saved. Reload and try again.');
       }
       rethrowAsHttpException('RecordnotificationService.processCheckWeights', error);
     }
@@ -286,7 +291,7 @@ export class RecordnotificationService {
         select: { descriptionID: true, checkWeightID: true },
       }),
       tx.request.findMany({ where: { requestID: { in: checkWeightDtos.map((dto) => dto.requestID) } } }),
-      tx.description.findMany({ where: { descriptionID: { in: descriptionIds } } }),
+      tx.description.findMany({ where: { descriptionID: { in: dtoList.map((dto) => dto.descriptionID) } } }),
     ]);
 
     const staffNameById = new Map(staffList.map((staff) => [staff.staffID, staff.staffName]));
@@ -295,6 +300,11 @@ export class RecordnotificationService {
     );
     const requestById = new Map(requests.map((request) => [request.requestID, request]));
     const descriptionById = new Map(descriptions.map((description) => [description.descriptionID, description]));
+    for (const dto of dtoList) {
+      if (descriptionById.get(dto.descriptionID)?.requestId !== dto.requestID) {
+        throw new BadRequestException('Each description must belong to the request being assigned');
+      }
+    }
 
     const dtosToUpdate = checkWeightDtos.filter((dto) => existingCheckWeightIdByDescriptionId.has(dto.descriptionID));
     const dtosToCreate = checkWeightDtos.filter((dto) => !existingCheckWeightIdByDescriptionId.has(dto.descriptionID));
@@ -341,7 +351,7 @@ export class RecordnotificationService {
 
   /**
    * One entry per requestID (several descriptions of the same request usually carry the same values —
-   * the last item wins). Fields that were not sent are left out so they don't overwrite existing values.
+   * conflicting job fields cannot be saved). Fields that were not sent are left out.
    */
   private collectRequestJobFields(dtoList: ValidateCheckWeightDto[]): Map<string, RequestJobFields> {
     const fieldsById = new Map<string, RequestJobFields>();
@@ -352,11 +362,17 @@ export class RecordnotificationService {
         // "" is stored as null — same rule as the check-weight row (`specialJob || null`).
         ...(dto.specialJob !== undefined && { specialJob: dto.specialJob || null }),
         ...(dto.staffID !== undefined && { staffID: dto.staffID }),
-        ...(dto.startTimeOperation !== undefined && { startTimeOperation: new Date(dto.startTimeOperation) }),
-        ...(dto.stopTimeOperation !== undefined && { stopTimeOperation: new Date(dto.stopTimeOperation) }),
+        ...(dto.startTimeOperation != null && { startTimeOperation: parseOperationTime(dto.startTimeOperation) }),
+        ...(dto.stopTimeOperation != null && { stopTimeOperation: parseOperationTime(dto.stopTimeOperation) }),
       };
       if (Object.keys(fields).length > 0) {
-        fieldsById.set(dto.requestID, { ...fieldsById.get(dto.requestID), ...fields });
+        const previous = fieldsById.get(dto.requestID);
+        for (const key of Object.keys(fields) as (keyof RequestJobFields)[]) {
+          if (previous?.[key] !== undefined && previous[key]?.valueOf() !== fields[key]?.valueOf()) {
+            throw new BadRequestException(`Conflicting ${key} for request ${dto.requestID}`);
+          }
+        }
+        fieldsById.set(dto.requestID, { ...previous, ...fields });
       }
     }
     return fieldsById;
@@ -394,11 +410,12 @@ export class RecordnotificationService {
 
     const existingById = new Map(existingRequests.map((request) => [request.requestID, request]));
     for (const [requestID, fields] of fieldsById) {
-      const start = fields.startTimeOperation ?? existingById.get(requestID)?.startTimeOperation;
-      const stop = fields.stopTimeOperation ?? existingById.get(requestID)?.stopTimeOperation;
-      if (start && stop && stop.getTime() < start.getTime()) {
-        throw new BadRequestException(`stopTimeOperation must not be earlier than startTimeOperation (request ${requestID})`);
-      }
+      if (fields.startTimeOperation === undefined && fields.stopTimeOperation === undefined) continue;
+      const existing = existingById.get(requestID);
+      assertOperationTimeRange(
+        fields.startTimeOperation ?? existing?.startTimeOperation,
+        fields.stopTimeOperation ?? existing?.stopTimeOperation,
+      );
     }
   }
 

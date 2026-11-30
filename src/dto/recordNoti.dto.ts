@@ -63,7 +63,7 @@ export class ValidateCheckWeightDto {
   @IsOptional()
   startTimeOperation?: string;
 
-  @ApiProperty({ example: '2026-11-19T11:45:00.000+07:00', required: false, description: 'เวลาสิ้นสุดปฏิบัติงาน (ISO 8601) ต้องไม่ก่อนเวลาเริ่ม → บันทึกลง Request' })
+  @ApiProperty({ example: '2026-11-19T11:30:00.000+07:00', required: false, description: 'เวลาสิ้นสุดปฏิบัติงาน (ISO 8601) ต้องไม่ก่อนเวลาเริ่ม → บันทึกลง Request' })
   @IsDateString()
   @IsOptional()
   stopTimeOperation?: string;

@@ -9,6 +9,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -201,6 +202,11 @@ export class UpdateOrderDto {
  * Send only the fields to change. `null` clears a field; omitted fields stay unchanged.
  */
 export class UpdateRequestJobDto {
+  @ApiPropertyOptional({ nullable: true, description: 'Request ID ของ JOB ต้นทางสำหรับงานต่อ' })
+  @IsOptional()
+  @IsUUID()
+  continuationOfId?: string | null;
+
   @ApiProperty({ example: 'ac0ee0b2-38c5-4a32-b233-5d48fb20861c', description: 'requestID ที่จะแก้' })
   @IsString()
   @IsNotEmpty()
@@ -240,7 +246,7 @@ export class UpdateRequestJobDto {
   @IsDateString()
   startTimeOperation?: string | null;
 
-  @ApiPropertyOptional({ example: '2026-11-19T11:45:00.000+07:00', nullable: true, description: 'เวลาสิ้นสุดปฏิบัติงาน (ISO 8601) ต้องไม่ก่อนเวลาเริ่ม' })
+  @ApiPropertyOptional({ example: '2026-11-19T11:30:00.000+07:00', nullable: true, description: 'เวลาสิ้นสุดปฏิบัติงาน (ISO 8601) ต้องไม่ก่อนเวลาเริ่ม' })
   @IsOptional()
   @IsDateString()
   stopTimeOperation?: string | null;

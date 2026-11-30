@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Description, Prisma } from '@prisma/client';
 import * as https from 'https';
 import { PrismaService } from 'prisma/prisma.service';
+import { assertOperationTimeRange, bangkokDateKey, parseOperationTime } from 'src/common/operation-time';
 import { rethrowAsHttpException } from 'src/common/service-error';
 import {
   CreateOrderDto,
@@ -27,6 +28,7 @@ const DEFAULT_FINAL_JOB_NO = '0000';
 const EMPTY_SURVEY_FIELD = '-';
 const SOAP_CONTENT_TYPE = 'text/xml; charset=utf-8';
 const PRISMA_UNIQUE_VIOLATION = 'P2002';
+const PRISMA_TRANSACTION_CONFLICT = 'P2034';
 const STAFF_DISPLAY_SEPARATOR = ' ';
 const WHITESPACE_RUN = /\s+/g;
 
@@ -70,6 +72,7 @@ export interface SoapLicenseDetail {
 }
 
 const REQUEST_BY_DATE_SELECT = {
+  continuationOfId: true,
   requestID: true,
   companyName: true,
   licenseNumber: true,
@@ -166,6 +169,7 @@ export interface RequestsByDateResponse extends SuccessDataResponse<RequestByDat
 }
 
 const REQUEST_JOB_SELECT = {
+  continuationOfId: true,
   requestID: true,
   jobID: true,
   jobName: true,
@@ -375,28 +379,63 @@ export class TradeService {
 
   /** Assigns / changes the job info of ONE request (requestID comes in the body; jobID must be unique). */
   async updateRequestJob(dto: UpdateRequestJobDto): Promise<UpdateRequestJobResponse> {
-    console.log('[TradeService.updateRequestJob] dto:', dto);
+    console.log('[TradeService.updateRequestJob] requestID:', dto.requestID);
     try {
       const { requestID } = dto;
-      const data = this.buildRequestJobUpdateData(dto);
-      if (Object.keys(data).length === 0) {
+      const data = {
+        ...this.buildRequestJobUpdateData(dto),
+        continuationOf: dto.continuationOfId === undefined ? undefined
+          : dto.continuationOfId === null ? { disconnect: true }
+          : { connect: { requestID: dto.continuationOfId } },
+      };
+      if (Object.values(data).every((value) => value === undefined)) {
         throw new BadRequestException({ success: false, message: 'No fields to update' });
       }
 
-      const existing = await this.prisma.request.findUnique({ where: { requestID }, select: REQUEST_JOB_SELECT });
-      if (!existing) throw new NotFoundException({ success: false, message: 'Request not found' });
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.request.findUnique({ where: { requestID }, select: REQUEST_JOB_SELECT });
+        if (!existing) throw new NotFoundException({ success: false, message: 'Request not found' });
 
-      await Promise.all([this.assertJobIdAvailable(requestID, dto.jobID), this.assertStaffExists(dto.staffID)]);
-      this.assertOperationTimeOrder(
-        dto.startTimeOperation !== undefined ? dto.startTimeOperation : existing.startTimeOperation,
-        dto.stopTimeOperation !== undefined ? dto.stopTimeOperation : existing.stopTimeOperation,
-      );
-
-      const updated = await this.saveRequestJob(requestID, data);
+        await Promise.all([this.assertJobIdAvailable(tx, requestID, dto.jobID), this.assertStaffExists(tx, dto.staffID)]);
+        if (data.startTimeOperation !== undefined || data.stopTimeOperation !== undefined) {
+          assertOperationTimeRange(
+            data.startTimeOperation === undefined ? existing.startTimeOperation : data.startTimeOperation,
+            data.stopTimeOperation === undefined ? existing.stopTimeOperation : data.stopTimeOperation,
+          );
+        }
+        if (dto.continuationOfId) {
+          if (dto.continuationOfId === requestID) throw new BadRequestException('เลือก JOB ต้นทางเป็นงานเดียวกันไม่ได้');
+          const matchSelect = {
+            jobID: true, status: true, staffID: true, companyName: true, surveyLocateNameThai: true,
+            startTimeOperation: true, shippingDateTime: true, continuationOfId: true,
+            validate_Check_Weight: { select: { statusContinue: true } },
+          } as const;
+          const [child, parent, existingChild] = await Promise.all([
+            tx.request.findUniqueOrThrow({ where: { requestID }, select: matchSelect }),
+            tx.request.findUnique({ where: { requestID: dto.continuationOfId }, select: matchSelect }),
+            tx.request.findFirst({ where: { continuationOfId: requestID }, select: { requestID: true } }),
+          ]);
+          const childStart = data.startTimeOperation === undefined ? child.startTimeOperation : data.startTimeOperation;
+          const childDay = bangkokDateKey(childStart ?? child.shippingDateTime);
+          const childStaff = dto.staffID === undefined ? child.staffID : dto.staffID;
+          if (!parent?.jobID || parent.status !== 'completed' || !child.jobID || child.status !== 'completed' ||
+            !child.validate_Check_Weight.some((record) => record.statusContinue === 'ต่อ') ||
+            parent.validate_Check_Weight.some((record) => record.statusContinue === 'ต่อ') ||
+            parent.continuationOfId || existingChild || !parent.staffID || parent.staffID !== childStaff ||
+            parent.companyName !== child.companyName || parent.surveyLocateNameThai !== child.surveyLocateNameThai ||
+            bangkokDateKey(parent.startTimeOperation ?? parent.shippingDateTime) !== childDay) {
+            throw new BadRequestException('เลือก JOB ต้นทางที่จ่ายงานแล้วและมีวัน Checker บริษัท และสถานที่ตรงกัน');
+          }
+        }
+        return this.saveRequestJob(tx, requestID, data);
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       const result: RequestJobInfo = { ...updated, staffName: await this.findStaffName(updated.staffID) };
       console.log('[TradeService.updateRequestJob] result:', result.requestID, 'jobID:', result.jobID);
       return { success: true, message: 'Request job updated successfully', data: result };
     } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === PRISMA_TRANSACTION_CONFLICT) {
+        throw new ConflictException('The job changed while it was being saved. Reload it and try again.');
+      }
       rethrowAsHttpException('TradeService.updateRequestJob', error);
     }
   }
@@ -803,10 +842,17 @@ export class TradeService {
   // ─── Private helpers: request job ───────────────────────────────────────────
 
   /** Only fields present in the body are written; `null` clears the column. */
-  private buildRequestJobUpdateData(dto: UpdateRequestJobDto): Prisma.RequestUpdateInput {
+  private buildRequestJobUpdateData(dto: UpdateRequestJobDto): {
+    jobID?: number | null;
+    jobName?: string | null;
+    specialJob?: string | null;
+    staffID?: string | null;
+    startTimeOperation?: Date | null;
+    stopTimeOperation?: Date | null;
+  } {
     const toDate = (value: string | null | undefined): Date | null | undefined =>
-      value === undefined || value === null ? value : new Date(value);
-    const data: Prisma.RequestUpdateInput = {
+      value === undefined || value === null ? value : parseOperationTime(value);
+    return {
       jobID: dto.jobID,
       jobName: dto.jobName,
       specialJob: dto.specialJob,
@@ -814,12 +860,11 @@ export class TradeService {
       startTimeOperation: toDate(dto.startTimeOperation),
       stopTimeOperation: toDate(dto.stopTimeOperation),
     };
-    return Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
   }
 
-  private async assertJobIdAvailable(requestID: string, jobID: number | null | undefined): Promise<void> {
+  private async assertJobIdAvailable(tx: Prisma.TransactionClient, requestID: string, jobID: number | null | undefined): Promise<void> {
     if (jobID === undefined || jobID === null) return;
-    const owner = await this.prisma.request.findFirst({
+    const owner = await tx.request.findFirst({
       where: { jobID, NOT: { requestID } },
       select: { requestID: true },
     });
@@ -832,26 +877,16 @@ export class TradeService {
     }
   }
 
-  private async assertStaffExists(staffID: string | null | undefined): Promise<void> {
+  private async assertStaffExists(tx: Prisma.TransactionClient, staffID: string | null | undefined): Promise<void> {
     if (staffID === undefined || staffID === null) return;
-    const staffMember = await this.prisma.staff.findUnique({ where: { staffID }, select: { staffID: true } });
+    const staffMember = await tx.staff.findUnique({ where: { staffID }, select: { staffID: true } });
     if (!staffMember) throw new BadRequestException({ success: false, message: `Staff ${staffID} not found` });
   }
 
-  /** stop must not be before start — values not sent are taken from the database. */
-  private assertOperationTimeOrder(start: Date | string | null, stop: Date | string | null): void {
-    if (start && stop && new Date(stop).getTime() < new Date(start).getTime()) {
-      throw new BadRequestException({
-        success: false,
-        message: 'stopTimeOperation must not be earlier than startTimeOperation',
-      });
-    }
-  }
-
   /** Another request may take the same jobID between our check and the update — the unique index catches it. */
-  private async saveRequestJob(requestID: string, data: Prisma.RequestUpdateInput): Promise<RequestJobRow> {
+  private async saveRequestJob(tx: Prisma.TransactionClient, requestID: string, data: Prisma.RequestUpdateInput): Promise<RequestJobRow> {
     try {
-      return await this.prisma.request.update({ where: { requestID }, data, select: REQUEST_JOB_SELECT });
+      return await tx.request.update({ where: { requestID }, data, select: REQUEST_JOB_SELECT });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === PRISMA_UNIQUE_VIOLATION) {
         throw new ConflictException({ success: false, message: `jobID ${String(data.jobID)} is already used by another request` });
