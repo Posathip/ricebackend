@@ -6,7 +6,7 @@ const url = new URL(process.env.DATABASE_URL ?? 'postgresql://invalid');
 assert.equal(process.env.NODE_ENV === 'production', false, 'Local finance seed only');
 assert.ok(
   url.protocol === 'postgresql:' && url.hostname === '127.0.0.1' && url.port === '55438' &&
-    url.username === 'rice_test' && url.pathname === '/rice_test' && !url.search && !url.hash,
+    url.username === 'rice_test' && /^\/rice_(test|refactor\w*)$/.test(url.pathname) && !url.search && !url.hash,
   'Use only the isolated rice_test database at 127.0.0.1:55438',
 );
 const password = process.env.FINANCE_E2E_PASSWORD;

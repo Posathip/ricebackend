@@ -6,7 +6,7 @@ const db = new URL(process.env.DATABASE_URL ?? 'postgresql://invalid');
 assert.equal(process.env.NODE_ENV === 'production', false, 'Local seed only');
 assert.ok(
   db.protocol === 'postgresql:' && db.hostname === '127.0.0.1' && db.port === '55438' &&
-    db.username === 'rice_test' && db.pathname === '/rice_test' && !db.search && !db.hash,
+    db.username === 'rice_test' && /^\/rice_(test|refactor\w*)$/.test(db.pathname) && !db.search && !db.hash,
   'Use only the isolated rice_test database at 127.0.0.1:55438',
 );
 
