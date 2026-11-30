@@ -51,7 +51,7 @@ RICE_FIXTURE_DATE=2026-11-30 node --env-file=.env prisma/seed-local.cjs
 node --env-file=.env prisma/seed-finance-local.cjs
 # เปิด API และ Web local ก่อนรัน จากนั้นรันซ้ำหลังแก้ทั้งสองฝั่ง
 npm run test:finance
-npm --prefix ../rice-platform/web run test:e2e
+npm --prefix ../web run test:e2e
 ```
 
 ชุดทดสอบบันทึกเอกสารเพื่อทดสอบการออกซ้ำและสถานะที่บันทึกไว้ เมื่อรันซ้ำกับ DB เดิมระบบใช้เอกสารเดิม หากต้องตรวจเส้นทางออกครั้งแรกทุกขั้น ให้ใช้ฐานทดสอบใหม่ เอกสารการเงินใน branch นี้รองรับเฉพาะค่าตรวจข้าวเมื่อข้อมูลผู้ชำระและ Checkweight ครบ รับเต็มยอด และทดสอบด้วยบัญชีแอดมินจนกว่าจะปิดกติกาที่ค้างในสเปก
