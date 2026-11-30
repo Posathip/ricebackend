@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { FinanceInvoice, FinancePaymentMethod, Prisma } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 import type { FeeLine } from './finance-fee';
+import { buddhistYear2 } from './finance-number';
 
 export enum FinanceExportType {
   INVOICE = 'INVOICE',
@@ -25,8 +26,14 @@ interface Payer {
 }
 
 interface InvoiceSnapshot {
+  sourceType?: 'JOB' | 'ANALYSIS' | 'HEALTH_CERTIFICATE';
+  certificateType?: string | null;
+  certificateNos?: number[];
+  vessels?: string[];
   payer: Payer;
   jobId: number | null;
+  /** Bangkok appointment date; older snapshots lack it and use the issue date instead. */
+  jobDate?: string | null;
   reference?: string | null;
   specialJob?: string | null;
   tonnes: string | null;
@@ -53,6 +60,14 @@ export interface FinanceExportDocument {
   documentNo: string;
   issuedDate: string;
   payer?: Payer;
+  sourceType?: 'JOB' | 'ANALYSIS' | 'HEALTH_CERTIFICATE';
+  /** Certificate type (e.g. CY, PH) of a certificate service invoice. */
+  certificateType?: string;
+  /** Certificate or analysis number of a service invoice. */
+  reference?: string;
+  /** Q&W certificate numbers of a JOB invoice, comma separated. */
+  certificateNos?: string;
+  vessel?: string;
   jobNo?: string;
   tonnes?: string;
   vatRate?: string;
@@ -150,14 +165,18 @@ export class FinanceExportService {
     return {
       type: FinanceExportType.INVOICE, documentNo: invoice.documentNo, issuedDate: invoice.issuedDate,
       payer: data.payer, tonnes: data.tonnes ?? undefined, vatRate: data.vatRate,
-      jobNo: data.jobId == null ? data.reference ?? undefined
-        : [String(data.jobId).padStart(5, '0'), data.specialJob].filter(Boolean).join('/'),
+      sourceType: data.sourceType ?? 'JOB', certificateType: data.certificateType ?? undefined,
+      reference: data.reference ?? undefined,
+      certificateNos: data.certificateNos?.length ? data.certificateNos.join(', ') : undefined,
+      vessel: data.vessels?.length ? data.vessels.join(', ') : undefined,
+      // Form style "08481/69": 5-digit JOB and BE year; Special Job is not printed.
+      jobNo: data.jobId == null ? undefined : `${String(data.jobId).padStart(5, '0')}/${buddhistYear2(data.jobDate ?? invoice.issuedDate)}`,
       totals: data.totals,
       lines: data.lines?.map(({ subtotal, vat, total, ...line }) => ({
         reference: invoice.documentNo, date: invoice.issuedDate, subtotal, vat, total, ...line,
       })) ?? [{
         ...invoiceLine(invoice),
-        label: 'ค่าธรรมเนียมตรวจข้าว', quantity: data.billingUnit === 'TONNE' ? data.tonnes ?? undefined : '1',
+        label: 'ค่าบำรุงการตรวจข้าว', quantity: data.billingUnit === 'TONNE' ? data.tonnes ?? undefined : '1',
         unit: data.billingUnit === 'TONNE' ? 'ตัน' : 'งาน', rate: data.rate,
       }],
     };

@@ -41,8 +41,8 @@ export function inspectionFee(tonnes: Prisma.Decimal, member: boolean) {
   const flat = tonnes.lte(120);
   const rate = D(flat ? member ? 300 : 600 : member ? '2.50' : 5);
   return flat
-    ? feeLine('ค่าธรรมเนียมตรวจข้าว', 1, 'งาน', rate, rate)
-    : feeLine('ค่าธรรมเนียมตรวจข้าว', tonnes, 'ตัน', rate, rate.mul(tonnes));
+    ? feeLine('ค่าบำรุงการตรวจข้าว', 1, 'งาน', rate, rate)
+    : feeLine('ค่าบำรุงการตรวจข้าว', tonnes, 'ตัน', rate, rate.mul(tonnes));
 }
 
 /** A no-load JOB pays the checker 80 per shift but bills the customer 60 per shift instead of the membership fee. */

@@ -13,7 +13,15 @@ export const weightFields = {
   descriptions: { select: { descriptionID: true } },
   validate_Check_Weight: { select: { descriptionID: true, status: true, totalNetWeight: true } },
 } satisfies Prisma.RequestSelect;
-const jobPricingFields = { jobID: true, jobName: true, payer: true, status: true, ...weightFields } satisfies Prisma.RequestSelect;
+const jobPricingFields = {
+  jobID: true, jobName: true, payer: true, status: true, shippingDateTime: true,
+  descriptions: weightFields.descriptions,
+  validate_Check_Weight: {
+    select: { ...weightFields.validate_Check_Weight.select, vehicleName: true, certificate: { select: { certNo: true } } },
+  },
+} satisfies Prisma.RequestSelect;
+const uniqueSorted = <T extends string | number>(values: (T | null | undefined)[]) =>
+  [...new Set(values.filter((value): value is T => value != null && value !== ''))].sort();
 export const payerFields = {
   companyID: true, companyNameTH: true, customerCode: true, membershipStatus: true,
   billingAddress: true, billingTaxId: true, billingBranch: true,
@@ -171,8 +179,13 @@ export class FinanceInvoiceService {
       sourceType: 'JOB',
       requestId: request.requestID,
       jobId: request.jobID,
+      // Bangkok date of the inspection appointment; its BE year is printed after the JOB number.
+      jobDate: jobDay.format(request.shippingDateTime),
       specialJob: request.specialJob,
       payer,
+      // Printed on the debit note: Q&W certificate numbers and vessels of the weighed lots.
+      certificateNos: uniqueSorted(request.validate_Check_Weight.map((row) => row.certificate?.certNo)),
+      vessels: uniqueSorted(request.validate_Check_Weight.map((row) => row.vehicleName?.trim())),
       weightKg: weightKg?.toString() ?? null,
       tonnes: tonnes?.toString() ?? null,
       billingUnit: tonnes ? line.unit === 'ตัน' ? 'TONNE' : 'JOB' : 'WORK',

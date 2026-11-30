@@ -41,7 +41,7 @@ test('issues one invoice from confirmed Checkweight and reuses it for concurrent
   assert.ok(response.every((item) => item.status === 201 || item.status === 200));
   const [first, second] = await Promise.all(response.map(async (item) => (await item.json()).data));
   assert.equal(first.id, second.id);
-  assert.match(first.documentNo, /^\d{8}$/);
+  assert.match(first.documentNo, /^\d{9}$/);
 });
 
 test('only an admin can mark a billing note paid, and linked invoices report paid', async () => {
@@ -57,7 +57,7 @@ test('only an admin can mark a billing note paid, and linked invoices report pai
   });
   assert.ok([200, 201].includes(created.status), `billing note: ${created.status}`);
   const {data: bill} = await created.json();
-  assert.match(bill.documentNo, /^\d{8}$/);
+  assert.match(bill.documentNo, /^\d{6}$/);
   const payment = (headers) => fetch(base + '/finance/updatebillingnotepayment', {
     method:'PUT', headers,
     body:JSON.stringify({billingNoteId:bill.id, paymentStatus:'PAID'}),
@@ -136,7 +136,10 @@ test('exports the issued document snapshots with matching totals and identifiers
     assert.equal(data.totals.total, '321.00');
     assert.equal(data.totals.vat, '21.00');
     assert.equal(data.lines.length, 1);
-    assert.equal(typeof data.documentNo, 'string');
+    // Numbers follow the office forms: invoice/receipt 691100081, billing note 001164, remittance RV-11-0005-69.
+    const formats = { INVOICE: /^\d{9}$/, BILLING_NOTE: /^\d{6}$/, RECEIPT: /^\d{9}$/, REMITTANCE: /^RV-\d{2}-\d{4}-\d{2}$/ };
+    assert.match(data.documentNo, formats[type]);
+    if (type === 'INVOICE') assert.equal(data.jobNo, '90005/' + String(Number(date.slice(0, 4)) + 543).slice(-2));
     if (type === 'REMITTANCE') {
       assert.equal(data.lines[0].method, 'TRANSFER');
       assert.equal(data.methodTotals.TRANSFER, '321.00');
@@ -350,7 +353,7 @@ test('lists finance JOBs over an inclusive Bangkok date range with saved invoice
   assert.ok(result.data.every((row) => row.jobId && row.date === date));
   const issued = result.data.find((row) => row.jobId === 90005);
   assert.equal(issued.status, 'ISSUED');
-  assert.match(issued.documentNo, /^\d{8}$/);
+  assert.match(issued.documentNo, /^\d{9}$/);
   const waiting = result.data.find((row) => row.jobId === 90003);
   assert.equal(waiting.status, 'PENDING');
   assert.match(waiting.reason, /Checkweight/);
@@ -451,7 +454,7 @@ test('issues one service invoice per certificate or analysis source for the chos
   assert.ok(created.every((item) => [200, 201].includes(item.status)));
   const [first, second] = await Promise.all(created.map(async (item) => (await item.json()).data));
   assert.equal(first.id, second.id);
-  assert.match(first.documentNo, /^\d{8}$/);
+  assert.match(first.documentNo, /^\d{9}$/);
 
   const cropYear = { sourceType: 'HEALTH_CERTIFICATE', sourceId: fixture(81), companyId };
   const withoutJob = await preview(cropYear);
@@ -479,7 +482,8 @@ test('issues one service invoice per certificate or analysis source for the chos
   const exported = await fetch(base + '/finance/getdocument?type=INVOICE&id=' + first.id, { headers });
   assert.equal(exported.status, 200);
   const { data: document } = await exported.json();
-  assert.equal(document.jobNo, '90207');
+  assert.deepEqual([document.sourceType, document.certificateType, document.reference, document.jobNo],
+    ['HEALTH_CERTIFICATE', 'PH', '90207', undefined]);
   assert.equal(document.lines[0].label, 'Health Certificate');
   assert.deepEqual(document.totals, healthAmounts.totals);
 });

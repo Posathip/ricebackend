@@ -436,12 +436,13 @@ model FinanceInvoice {
   @@unique([sourceType, sourceId])
 }
 
+/// Running numbers per document type. `period` is "YYYY-MM" for monthly sequences, "ALL" for billing notes.
 model FinanceDocumentCounter {
   documentType String
-  issuedDate   String
+  period       String
   lastNumber   Int
 
-  @@id([documentType, issuedDate])
+  @@id([documentType, period])
 }
 
 model FinanceBillingNote {

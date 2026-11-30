@@ -31,6 +31,7 @@ const analysisFields = {
 } satisfies Prisma.orderBillSelect;
 type AnalysisBill = Prisma.orderBillGetPayload<{ select: typeof analysisFields }>;
 
+const bangkokDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok', dateStyle: 'short' });
 const missingPrice = 'รายการงานวิเคราะห์ยังไม่มีราคาครบ';
 
 function money(value: number | null): string {
@@ -132,7 +133,7 @@ export class FinanceServiceInvoiceService {
     if (!bill) throw new NotFoundException('ไม่พบรายการงานวิเคราะห์');
     if (bill.status !== 'complete') throw new ConflictException('รายการงานวิเคราะห์ยังไม่ส่งฝ่ายการเงิน');
     const reference = bill.physicalAnalyses[0]?.orderNo ?? bill.extraInvoices[0]?.orderNo ?? bill.sellingLiquids[0]?.orderNo ?? null;
-    return { reference, certificateType: null, requestId: null, jobId: null, weightKg: null, tonnes: null, lines: analysisLines(bill) };
+    return { reference, certificateType: null, requestId: null, jobId: null, jobDate: null, weightKg: null, tonnes: null, lines: analysisLines(bill) };
   }
 
   private async certificateSource(db: Prisma.TransactionClient, input: ServiceInvoiceInput) {
@@ -145,19 +146,19 @@ export class FinanceServiceInvoiceService {
     if (!certificateRate(certificate.certificateType)) throw new ConflictException('ยังไม่มีอัตราสำหรับใบรับรองประเภทนี้');
     const base = { reference: certificate.orderbillNo?.toString() ?? null, certificateType: certificate.certificateType };
     if (certificate.certificateType !== 'CY') {
-      return { ...base, requestId: null, jobId: null, weightKg: null, tonnes: null, lines: [healthCertificateFee()] };
+      return { ...base, requestId: null, jobId: null, jobDate: null, weightKg: null, tonnes: null, lines: [healthCertificateFee()] };
     }
 
     if (!input.jobId) throw new ConflictException('Crop Year ต้องเลือก JOB ที่ยืนยันน้ำหนัก Checkweight แล้ว');
     const job = await db.request.findUnique({
-      where: { jobID: input.jobId }, select: { requestID: true, jobID: true, ...weightFields },
+      where: { jobID: input.jobId }, select: { requestID: true, jobID: true, shippingDateTime: true, ...weightFields },
     });
     if (!job?.jobID) throw new NotFoundException('ไม่พบ JOB');
     const weightKg = confirmedWeightKg(job);
     if (!weightKg) throw new ConflictException('ข้อมูล Checkweight จริงของ JOB ยังไม่ครบ');
     const tonnes = weightKg.div(1000);
     return {
-      ...base, requestId: job.requestID, jobId: job.jobID, weightKg: weightKg.toString(), tonnes: tonnes.toString(),
+      ...base, requestId: job.requestID, jobId: job.jobID, jobDate: bangkokDay.format(job.shippingDateTime), weightKg: weightKg.toString(), tonnes: tonnes.toString(),
       lines: [cropYearFee(tonnes)],
     };
   }
