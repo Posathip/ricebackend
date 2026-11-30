@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 import { FinanceExportType } from './finance-export.service';
 import { certificateRate } from './finance-fee';
+import { containsText, type FinanceDocumentColumnFilters } from './finance-column-filter';
 
 const pageSize = 25;
 const issuedInvoice = { select: { id: true, documentNo: true } } as const;
@@ -28,15 +29,20 @@ export class FinanceRegisterService {
 
   async history(query: {
     type: FinanceExportType; page?: string; companyId?: string; from?: string; to?: string; status?: string;
-  }) {
+  } & FinanceDocumentColumnFilters) {
     const page = Number(query.page ?? 1);
     const window = { take: pageSize, skip: (page - 1) * pageSize, orderBy: [...documentOrder] };
-    const issuedDate = { gte: query.from, lte: query.to };
+    const issuedDate = { gte: query.from, lte: query.to, ...containsText(query.issued) };
+    const documentNo = containsText(query.documentNo);
     const company = query.companyId ? { snapshot: { path: ['payer', 'companyID'], equals: query.companyId } } : undefined;
+    const payerText = containsText(query.payer);
+    const payer: Prisma.FinanceInvoiceWhereInput | undefined = payerText
+      ? { snapshot: { path: ['payer', 'companyNameTH'], string_contains: payerText.contains, mode: payerText.mode } }
+      : undefined;
     switch (query.type) {
       case FinanceExportType.INVOICE: {
         const where = {
-          ...company, issuedDate,
+          ...company, issuedDate, documentNo, AND: payer,
           ...(query.status === 'PAID' ? paidInvoice : query.status === 'UNPAID' ? { NOT: paidInvoice } : {}),
         };
         const [results, total] = await this.prisma.$transaction([
@@ -55,7 +61,8 @@ export class FinanceRegisterService {
       }
       case FinanceExportType.BILLING_NOTE: {
         const where = {
-          issuedDate, lines: company ? { some: { invoice: company } } : undefined,
+          issuedDate, documentNo,
+          lines: company || payer ? { some: { invoice: { ...company, AND: payer } } } : undefined,
           paidAt: query.status === 'PAID' ? { not: null } : query.status === 'UNPAID' ? null : undefined,
         };
         const [results, total] = await this.prisma.$transaction([
@@ -76,7 +83,8 @@ export class FinanceRegisterService {
       }
       case FinanceExportType.RECEIPT: {
         const where = {
-          issuedDate, allocations: company ? { some: { invoice: company } } : undefined,
+          issuedDate, documentNo,
+          allocations: company || payer ? { some: { invoice: { ...company, AND: payer } } } : undefined,
           remittanceLine: query.status === 'REMITTED' ? { isNot: null } : query.status === 'PENDING' ? { is: null } : undefined,
         };
         const [results, total] = await this.prisma.$transaction([
@@ -94,7 +102,7 @@ export class FinanceRegisterService {
         })), page, total);
       }
       case FinanceExportType.REMITTANCE: {
-        const where = { issuedDate, lines: company ? { some: { receipt: { allocations: { some: { invoice: company } } } } } : undefined };
+        const where = { issuedDate, documentNo, lines: company ? { some: { receipt: { allocations: { some: { invoice: company } } } } } : undefined };
         const [results, total] = await this.prisma.$transaction([
           this.prisma.financeRemittance.findMany({ ...window, where, select: documentFields }),
           this.prisma.financeRemittance.count({ where }),
@@ -104,14 +112,24 @@ export class FinanceRegisterService {
     }
   }
 
-  async queue(sourceType: 'ANALYSIS' | 'HEALTH_CERTIFICATE', page: number) {
+  async queue(sourceType: 'ANALYSIS' | 'HEALTH_CERTIFICATE', page: number, filters: {
+    reference?: string; company?: string; certificateType?: string;
+  } = {}) {
     const window = { skip: (page - 1) * pageSize, take: pageSize };
     const invoicesOf = async (ids: string[]) => new Map((await this.prisma.financeInvoice.findMany({
       where: sourceType === 'ANALYSIS' ? { orderBillId: { in: ids } } : { certificateRegisterId: { in: ids } },
       select: { ...issuedInvoice.select, orderBillId: true, certificateRegisterId: true },
     })).map(({ orderBillId, certificateRegisterId, ...invoice }) => [orderBillId ?? certificateRegisterId, invoice]));
     if (sourceType === 'ANALYSIS') {
-      const where = { status: 'complete' };
+      const match = { orderNo: containsText(filters.reference), companyName: containsText(filters.company) };
+      const where: Prisma.orderBillWhereInput = {
+        status: 'complete',
+        OR: filters.reference || filters.company ? [
+          { physicalAnalyses: { some: match } },
+          { physicalAnalyses: { none: {} }, extraInvoices: { some: match } },
+          { physicalAnalyses: { none: {} }, extraInvoices: { none: {} }, sellingLiquids: { some: match } },
+        ] : undefined,
+      };
       const [results, total] = await this.prisma.$transaction([
         this.prisma.orderBill.findMany({
           ...window, where, orderBy: [{ date: 'desc' }, { orderBillID: 'desc' }],
@@ -133,7 +151,12 @@ export class FinanceRegisterService {
         };
       }), page, total);
     }
-    const where = { statusAccounting: true };
+    const reference = Number(filters.reference);
+    const where = {
+      statusAccounting: true, shipper: containsText(filters.company),
+      certificateType: filters.certificateType ? { equals: filters.certificateType, mode: 'insensitive' as const } : undefined,
+      orderbillNo: filters.reference ? (/^\d{1,10}$/.test(filters.reference) && reference <= 2147483647 ? reference : -1) : undefined,
+    };
     const [results, total] = await this.prisma.$transaction([
       this.prisma.entireCertificate.findMany({
         ...window, where, orderBy: [{ date: 'desc' }, { entireCertificateID: 'desc' }],

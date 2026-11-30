@@ -2,7 +2,7 @@ import {
   BadRequestException, Body, Controller, Get, Header, Headers, Param, Post, Query, Req, Res, UseGuards,
 } from '@nestjs/common';
 import { Type } from 'class-transformer';
-import { IsHash, IsIn, IsInt, IsISO8601, IsOptional, IsUUID, Matches, Max, Min } from 'class-validator';
+import { IsHash, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { JwtAuthGuard } from 'src/guards/jwt.guard';
 import { FinanceAdminGuard } from './finance-admin.guard';
@@ -53,6 +53,12 @@ class InvoiceJobsQuery {
   @IsOptional()
   @Matches(/^[1-9]\d{0,4}$/)
   page?: string;
+
+  @IsOptional() @IsString() @MaxLength(120) jobId?: string;
+  @IsOptional() @IsString() @MaxLength(120) company?: string;
+  @IsOptional() @IsString() @MaxLength(120) payer?: string;
+  @IsOptional() @IsString() @MaxLength(120) location?: string;
+  @IsOptional() @IsString() @MaxLength(120) jobType?: string;
 }
 
 @Controller('finance')
@@ -64,7 +70,7 @@ export class FinanceInvoiceController {
   @Header('Cache-Control', 'no-store')
   listJobs(@Query() query: InvoiceJobsQuery) {
     if (query.from > query.to) throw new BadRequestException('วันที่เริ่มต้องไม่หลังวันที่สิ้นสุด');
-    return this.invoices.listJobs(query.from, query.to, Number(query.page ?? 1));
+    return this.invoices.listJobs(query.from, query.to, Number(query.page ?? 1), query);
   }
 
   @Get('previewinvoice')

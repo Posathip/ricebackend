@@ -4,6 +4,7 @@ import { FinanceInvoice, Prisma } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 import { inspectionFee, noLoadingFee, totalsOf, vatRate } from './finance-fee';
 import { financeDate, nextFinanceDocumentNo } from './finance-number';
+import { containsText } from './finance-column-filter';
 
 export const invoiceRelations = {
   billingLine: { include: { billingNote: true } },
@@ -66,12 +67,21 @@ export type InvoiceWithBilling = FinanceInvoice & Partial<Prisma.FinanceInvoiceG
 export class FinanceInvoiceService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listJobs(from: string, to: string, page: number) {
+  async listJobs(from: string, to: string, page: number, filters: {
+    jobId?: string; company?: string; payer?: string; location?: string; jobType?: string;
+  } = {}) {
     const limit = 25;
     const start = new Date(from + 'T00:00:00+07:00');
     const end = new Date(to + 'T00:00:00+07:00');
     end.setUTCDate(end.getUTCDate() + 1);
-    const where = { jobID: { not: null }, shippingDateTime: { gte: start, lt: end } };
+    const where = {
+      jobID: filters.jobId ? (/^\d{1,5}$/.test(filters.jobId) ? Number(filters.jobId) : -1) : { not: null },
+      shippingDateTime: { gte: start, lt: end },
+      companyName: containsText(filters.company),
+      payer: containsText(filters.payer),
+      surveyLocateNameThai: containsText(filters.location),
+      jobName: filters.jobType ? { equals: filters.jobType, mode: 'insensitive' as const } : undefined,
+    };
     const [jobs, total] = await this.prisma.$transaction([
       this.prisma.request.findMany({
         where, skip: (page - 1) * limit, take: limit, orderBy: [{ shippingDateTime: 'desc' }, { jobID: 'desc' }],

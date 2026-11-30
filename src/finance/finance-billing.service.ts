@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { FinanceBillingNote, FinanceInvoice, Prisma } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 import { financeDate, nextFinanceDocumentNo } from './finance-number';
+import { containsText, type FinanceDocumentColumnFilters } from './finance-column-filter';
 
 type Totals = { subtotal: string; vat: string; total: string };
 type BillingSnapshot = {
@@ -32,12 +33,14 @@ export class FinanceBillingService {
     return rows.map((row) => ({ id: row.id, documentNo: row.documentNo, total: snapshot(row).totals.total }));
   }
 
-  async listByCompany(companyId: string, page: number) {
+  async listByCompany(companyId: string, page: number, filters: FinanceDocumentColumnFilters = {}) {
     const limit = 25;
     const where = {
       billingLine: null,
       receiptAllocation: null,
       snapshot: { path: ['payer', 'companyID'], equals: companyId },
+      documentNo: containsText(filters.documentNo),
+      issuedDate: containsText(filters.issued),
     };
     const [invoices, total] = await this.prisma.$transaction([
       this.prisma.financeInvoice.findMany({

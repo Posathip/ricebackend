@@ -1,9 +1,15 @@
-import { BadRequestException, Body, Controller, Get, Header, ParseUUIDPipe, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, Equals, IsArray, IsDateString, IsUUID, Matches } from 'class-validator';
+import { Body, Controller, Get, Header, ParseUUIDPipe, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, Equals, IsArray, IsDateString, IsOptional, IsUUID, Matches } from 'class-validator';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { JwtAuthGuard } from 'src/guards/jwt.guard';
 import { FinanceAdminGuard } from './finance-admin.guard';
 import { FinanceBillingService } from './finance-billing.service';
+import { FinanceDocumentColumnFilters } from './finance-column-filter';
+
+class BillableQuery extends FinanceDocumentColumnFilters {
+  @IsUUID() companyId!: string;
+  @IsOptional() @Matches(/^[1-9]\d{0,4}$/) page?: string;
+}
 
 class CreateBillingNoteDto {
   @IsArray()
@@ -42,12 +48,8 @@ export class FinanceBillingController {
 
   @Get('getcompanybillableinvoices')
   @Header('Cache-Control', 'no-store')
-  listByCompany(
-    @Query('companyId', ParseUUIDPipe) companyId: string,
-    @Query('page') page: string | undefined,
-  ) {
-    if (page !== undefined && !/^[1-9]\d{0,4}$/.test(page)) throw new BadRequestException('เลขหน้าไม่ถูกต้อง');
-    return this.billing.listByCompany(companyId, Number(page ?? 1));
+  listByCompany(@Query() query: BillableQuery) {
+    return this.billing.listByCompany(query.companyId, Number(query.page ?? 1), query);
   }
 
   @Get('getbillingnote')
