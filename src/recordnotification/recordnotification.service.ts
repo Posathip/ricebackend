@@ -93,7 +93,7 @@ interface RequestJobFields {
   jobID?: number;
   jobName?: string;
   specialJob?: string | null;
-  staffID?: string;
+  staffID?: string | null;
   startTimeOperation?: Date;
   stopTimeOperation?: Date;
 }
@@ -362,7 +362,8 @@ export class RecordnotificationService {
         ...(dto.jobName !== undefined && { jobName: dto.jobName }),
         // "" is stored as null — same rule as the check-weight row (`specialJob || null`).
         ...(dto.specialJob !== undefined && { specialJob: dto.specialJob || null }),
-        ...(dto.staffID !== undefined && { staffID: dto.staffID }),
+        // '' means no Checker, same as NULL (staffID is a foreign key since the DB refactor P2).
+        ...(dto.staffID !== undefined && { staffID: dto.staffID || null }),
         ...(dto.startTimeOperation != null && { startTimeOperation: parseOperationTime(dto.startTimeOperation) }),
         ...(dto.stopTimeOperation != null && { stopTimeOperation: parseOperationTime(dto.stopTimeOperation) }),
       };
@@ -443,7 +444,7 @@ export class RecordnotificationService {
     // Fields from description/request are only overwritten when the source row exists.
     return {
       status: false,
-      staffID: dto.staffID,
+      staffID: dto.staffID || null,
       jobID: dto.jobID,
       note: dto.note,
       statusContinue: dto.statusContinue,
@@ -475,7 +476,7 @@ export class RecordnotificationService {
       descriptionID: dto.descriptionID,
       requestID: dto.requestID,
       status: false,
-      staffID: dto.staffID,
+      staffID: dto.staffID || null,
       jobID: dto.jobID,
       note: dto.note,
       statusContinue: dto.statusContinue,

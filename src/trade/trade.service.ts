@@ -200,6 +200,13 @@ export interface InspectPlace {
   amphoes: string;
 }
 
+/** Request job fields that Checkweight / draft certificates keep a copy of. */
+interface JobCopyFields {
+  jobID?: number | null;
+  specialJob?: string | null;
+  staffID?: string | null;
+}
+
 @Injectable()
 export class TradeService {
   constructor(
@@ -368,6 +375,12 @@ export class TradeService {
       await this.prisma.$transaction([
         ...(hasRequestChanges ? [this.prisma.request.update({ where: { requestID }, data: requestData })] : []),
         ...descriptionsToUpsert.map((desc) => this.upsertDescription(requestID, desc)),
+        // Checkweight keeps copies of the exporter and rice type; edits after dispatch must reach them too.
+        ...(dto.companyName !== undefined
+          ? [this.prisma.validate_Check_Weight.updateMany({ where: { requestID }, data: { supplierName: dto.companyName } })]
+          : []),
+        ...descriptionsToUpsert.filter((desc) => desc.riceType !== undefined).map((desc) =>
+          this.prisma.validate_Check_Weight.updateMany({ where: { descriptionID: desc.descriptionID }, data: { riceName: desc.riceType } })),
       ]);
 
       console.log('[TradeService.updateRequest] result: updated', requestID);
@@ -382,8 +395,11 @@ export class TradeService {
     console.log('[TradeService.updateRequestJob] requestID:', dto.requestID);
     try {
       const { requestID } = dto;
+      const { staffID, ...jobFields } = this.buildRequestJobUpdateData(dto);
       const data = {
-        ...this.buildRequestJobUpdateData(dto),
+        ...jobFields,
+        // staffID is a relation since the DB refactor P2; Prisma needs it as connect/disconnect here.
+        staff: staffID === undefined ? undefined : !staffID ? { disconnect: true } : { connect: { staffID } },
         continuationOf: dto.continuationOfId === undefined ? undefined
           : dto.continuationOfId === null ? { disconnect: true }
           : { connect: { requestID: dto.continuationOfId } },
@@ -427,7 +443,7 @@ export class TradeService {
             throw new BadRequestException('เลือก JOB ต้นทางที่จ่ายงานแล้วและมีวัน Checker บริษัท และสถานที่ตรงกัน');
           }
         }
-        return this.saveRequestJob(tx, requestID, data);
+        return this.saveRequestJob(tx, requestID, data, { jobID: dto.jobID, specialJob: dto.specialJob, staffID: dto.staffID });
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       const result: RequestJobInfo = { ...updated, staffName: await this.findStaffName(updated.staffID) };
       console.log('[TradeService.updateRequestJob] result:', result.requestID, 'jobID:', result.jobID);
@@ -884,15 +900,47 @@ export class TradeService {
   }
 
   /** Another request may take the same jobID between our check and the update — the unique index catches it. */
-  private async saveRequestJob(tx: Prisma.TransactionClient, requestID: string, data: Prisma.RequestUpdateInput): Promise<RequestJobRow> {
+  private async saveRequestJob(
+    tx: Prisma.TransactionClient,
+    requestID: string,
+    data: Prisma.RequestUpdateInput,
+    copies: JobCopyFields,
+  ): Promise<RequestJobRow> {
     try {
-      return await tx.request.update({ where: { requestID }, data, select: REQUEST_JOB_SELECT });
+      const saved = await tx.request.update({ where: { requestID }, data, select: REQUEST_JOB_SELECT });
+      await this.syncJobCopies(tx, requestID, copies);
+      return saved;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === PRISMA_UNIQUE_VIOLATION) {
         throw new ConflictException({ success: false, message: `jobID ${String(data.jobID)} is already used by another request` });
       }
       throw error;
     }
+  }
+
+  /**
+   * Checkweight rows and draft Q&W certificates copy the JOB number, special job and Checker at dispatch
+   * (postdata refreshes them). Changing them here must refresh the copies too; issued certificates keep
+   * what was printed.
+   */
+  private async syncJobCopies(tx: Prisma.TransactionClient, requestID: string, copies: JobCopyFields): Promise<void> {
+    const { jobID, specialJob } = copies;
+    const staffID = copies.staffID === '' ? null : copies.staffID;
+    const checkWeightCopies: Prisma.validate_Check_WeightUncheckedUpdateManyInput = {
+      ...(jobID !== undefined && { jobID }),
+      ...(specialJob !== undefined && { specialJob: specialJob || null }),
+      ...(staffID !== undefined && {
+        staffID,
+        staffName: staffID ? (await tx.staff.findUnique({ where: { staffID }, select: { staffName: true } }))?.staffName ?? null : null,
+      }),
+    };
+    if (Object.keys(checkWeightCopies).length === 0) return;
+    await tx.validate_Check_Weight.updateMany({ where: { requestID }, data: checkWeightCopies });
+    if (jobID === undefined && specialJob === undefined) return;
+    await tx.certificatesheet.updateMany({
+      where: { status: false, checkWeight: { requestID } },
+      data: { ...(jobID !== undefined && { jobID: jobID || 0 }), ...(specialJob !== undefined && { specialJob: specialJob || '' }) },
+    });
   }
 
   /** Same "staffNo staffName" format as getrequestbydate. */

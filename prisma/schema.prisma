@@ -409,6 +409,9 @@ model entireCertificate {
   date                DateTime?       @db.Timestamptz(3)
   createdAt           DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+
+  /// One register number per certificate type (DB refactor P5).
+  @@unique([certificateType, orderbillNo])
 }
 
 model goDownGroup {

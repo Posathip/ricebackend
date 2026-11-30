@@ -43,3 +43,37 @@ test('P3: values outside the allowed lists are rejected with 400', async () => {
   });
   assert.equal(res.status, 400);
 });
+
+test('P5: renumbering a JOB after weighing updates its Checkweight rows and draft certificate', async () => {
+  const headers = await signIn();
+  const day = process.env.E2E_JOB_DATE ?? '2026-11-30';
+  const jobs = (await (await fetch(base + '/trade/getrequestbydate?date=' + day, { headers })).json()).data;
+  const job = jobs.find((row) => row.jobID === 90004); // weighed, certificate still a draft
+  const put = (jobID) => fetch(base + '/trade/updaterequestjob', {
+    method: 'PUT', headers, body: JSON.stringify({ requestID: job.requestID, jobID, specialJob: 'z' }),
+  });
+  try {
+    assert.equal((await put(90444)).status, 200);
+    const cws = await (await fetch(base + '/recordnotification/getcheckweightdatafilterbydate?date=' + day, { headers })).json();
+    const rows = (Array.isArray(cws) ? cws : cws.data).filter((row) => row.requestID === job.requestID);
+    assert.ok(rows.length > 0 && rows.every((row) => row.jobID === 90444 && row.specialJob === 'z'));
+    const detail = await (await fetch(base + '/recordnotification/getcheckweightdata?checkWeightID=' + rows[0].checkWeightID, { headers })).json();
+    const certs = (await (await fetch(base + '/certificate/getcertificatebydate?date=' + day, { headers })).json()).data;
+    const cert = certs.find((c) => c.certificateSheetID === detail.data?.certificate?.certificateSheetID)
+      ?? certs.find((c) => c.status === false && c.totalNettWeight === 16000);
+    const full = await (await fetch(base + '/certificate/getcertificatebyid?id=' + cert.certificateSheetID, { headers })).json();
+    assert.equal(full.jobID, 90444);
+    assert.equal(full.specialJob, 'z');
+  } finally {
+    await fetch(base + '/trade/updaterequestjob', { method: 'PUT', headers, body: JSON.stringify({ requestID: job.requestID, jobID: 90004, specialJob: null }) });
+  }
+});
+
+test('P5: a certificate register number cannot repeat within one type (409)', async () => {
+  const headers = await signIn();
+  const post = () => fetch(base + '/entirecertificate/postdata', {
+    method: 'POST', headers, body: JSON.stringify({ orderbillNo: 99903, certificateType: 'CY', shipping: 'MV DUP', statusAccounting: false }),
+  });
+  assert.equal((await post()).status, 201);
+  assert.equal((await post()).status, 409);
+});

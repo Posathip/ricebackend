@@ -1,4 +1,9 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+} from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { map, Observable } from 'rxjs';
 import { decimalsToNumbers } from './decimal';
@@ -15,6 +20,6 @@ export class DecimalJsonInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const url = context.switchToHttp().getRequest<FastifyRequest>().url ?? '';
     if (url.startsWith(DECIMAL_STRING_ROUTE_PREFIX)) return next.handle();
-    return next.handle().pipe(map((body) => decimalsToNumbers(body)));
+    return next.handle().pipe(map((body: unknown) => decimalsToNumbers(body)));
   }
 }
