@@ -19,8 +19,8 @@ async function seed() {
   await db.$transaction([
     db.user.upsert({
       where: { email: 'rice-finance@example.test' },
-      update: { hashpassword: hash, password: hash, roleUserLevel: 'Root-Admin' },
-      create: { email: 'rice-finance@example.test', hashpassword: hash, password: hash, roleUserLevel: 'Root-Admin' },
+      update: { hashpassword: hash, roleUserLevel: 'Root-Admin' },
+      create: { email: 'rice-finance@example.test', hashpassword: hash, roleUserLevel: 'Root-Admin' },
     }),
     db.company.update({
       where: { companyID: company.companyID },

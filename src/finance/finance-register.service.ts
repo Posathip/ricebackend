@@ -63,15 +63,15 @@ export class FinanceRegisterService {
             ...window, where,
             select: {
               ...documentFields, paidAt: true, totals: true, dueDate: true,
-              receipts: { select: { documentNo: true }, orderBy: { documentNo: 'asc' } },
+              receipt: { select: { documentNo: true } },
               lines: { take: 1, select: { invoice: { select: snapshotFields } } },
             },
           }),
           this.prisma.financeBillingNote.count({ where }),
         ]);
-        return registerPage(results.map(({ lines, paidAt, receipts, ...row }) => ({
+        return registerPage(results.map(({ lines, paidAt, receipt, ...row }) => ({
           ...row, payer: payerName(lines[0]?.invoice.snapshot ?? null), status: paidAt ? 'PAID' : 'UNPAID',
-          receiptNos: receipts.map((receipt) => receipt.documentNo),
+          receiptNos: receipt ? [receipt.documentNo] : [],
         })), page, total);
       }
       case FinanceExportType.RECEIPT: {

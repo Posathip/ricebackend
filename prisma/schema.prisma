@@ -8,7 +8,6 @@ generator client {
   provider = "prisma-client-js"
 }
 
-
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -25,7 +24,7 @@ model DataFromGoverment {
   exportAgent        String
   exportAgentNoCut   String?
   companyTax         String
-  telephone         String?
+  telephone          String?
   product            String
   issueDate          DateTime
   expiredDate        DateTime
@@ -44,27 +43,29 @@ model DataFromGoverment {
 }
 
 model LicenseDetail {
-  licenseDetailID String            @id @default(uuid())
-  permitId        String
-  permit          DataFromGoverment @relation(fields: [permitId], references: [dataID])
-  licenseNumber   String?
-  netWeightW    Float?
-  tariffType         String?
-  netWeightTON       Float?
-  netWeightUnit      String?
-  netWeightKGM       Float?
-  netWeightUnitKGM   String?
-  quantity           Int?
-  quantityUnit       String?
-  pricePerUnit       Float?
-  currencyPerTON     String?
-  fob                Float?
-  price              Float?
-  incoterms          String?
-  productDescription String?
+  licenseDetailID          String            @id @default(uuid())
+  permitId                 String
+  permit                   DataFromGoverment @relation(fields: [permitId], references: [dataID])
+  licenseNumber            String?
+  netWeightW               Float?
+  tariffType               String?
+  netWeightTON             Float?
+  netWeightUnit            String?
+  netWeightKGM             Float?
+  netWeightUnitKGM         String?
+  quantity                 Int?
+  quantityUnit             String?
+  pricePerUnit             Float?
+  currencyPerTON           String?
+  fob                      Float?
+  price                    Float?
+  incoterms                String?
+  productDescription       String?
   productDescriptionNotCut String?
-  createdAt          DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt          DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt                DateTime          @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
+  updatedAt                DateTime          @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+
+  @@index([permitId])
 }
 
 enum FinanceMembership {
@@ -78,18 +79,18 @@ model Company {
   billingAddress     String?
   billingTaxId       String?
   billingBranch      String?
-  companyID          String   @id @default(uuid())
+  companyID          String             @id @default(uuid())
   companyNameEN      String
   companyNameTH      String
   companyDescription String
-  createdAt          DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt          DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt          DateTime           @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
+  updatedAt          DateTime           @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
 
 model Request {
   requestID            String   @id @default(uuid())
   companyName          String //ชื่อผู้ส่งออก
-  companyNameEng        String?
+  companyNameEng       String?
   requestBy            String //ผู้ขอตรวจสอบ
   requestDate          DateTime //วันที่ส่งคำขอ
   shippingDateTime     DateTime //วันเวลาที่จะบรรลุ
@@ -103,177 +104,180 @@ model Request {
   licenseNumber        String // เลขที่ใบอนุญาต
   status               String? // สถานะการตรวจสอบ
   portName             String? // ท่าเรือ
-  payer                 String? // เรียกเก็บเงิน
+  payer                String? // เรียกเก็บเงิน
 
   // ข้อมูลการมอบหมายงาน (ไม่ผูก relation — staffID ใช้ดึงชื่อจากตาราง staff ตอนแสดงผล)
-  jobID                Int?      @unique // เลข job ห้ามซ้ำ (NULL ได้หลายแถว)
-  jobName              String? // ประเภทงาน เช่น Checkweight
-  specialJob           String? // งานพิเศษ
-  staffID              String? // พนักงานที่รับผิดชอบ
-  startTimeOperation   DateTime? // เวลาเริ่มปฏิบัติงาน
-  stopTimeOperation    DateTime? // เวลาสิ้นสุดปฏิบัติงาน
-createdAt            DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt            DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
-  
-  continuationOfId     String?
-  continuationOf       Request? @relation("RequestContinuation", fields: [continuationOfId], references: [requestID], onDelete: SetNull)
-  continuations        Request[] @relation("RequestContinuation")
+  jobID              Int?      @unique // เลข job ห้ามซ้ำ (NULL ได้หลายแถว)
+  jobName            String? // ประเภทงาน เช่น Checkweight
+  specialJob         String? // งานพิเศษ
+  staffID            String? // พนักงานที่รับผิดชอบ
+  startTimeOperation DateTime? // เวลาเริ่มปฏิบัติงาน
+  stopTimeOperation  DateTime? // เวลาสิ้นสุดปฏิบัติงาน
+  createdAt          DateTime  @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
+  updatedAt          DateTime  @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+
+  continuationOfId      String?
+  continuationOf        Request?                @relation("RequestContinuation", fields: [continuationOfId], references: [requestID], onDelete: SetNull)
+  continuations         Request[]               @relation("RequestContinuation")
   financeInvoice        FinanceInvoice?
   descriptions          Description[]
   validate_Check_Weight validate_Check_Weight[]
 
   @@index([continuationOfId])
   @@index([shippingDateTime, jobID])
-
+  @@index([requestDate])
 }
 
 model BufferRemain {
-  bufferRemainID String   @id @default(uuid())
-  licenseDetailID      String  @unique
-  MaximumWeight Float?
+  bufferRemainID     String @id @default(uuid())
+  licenseDetailID    String @unique
+  MaximumWeight      Float?
   remainNetWeightKGM Float?
 
   createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
   updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
+
 model Description {
-  descriptionID String  @id @default(uuid())
-  requestId     String
-  request       Request @relation(fields: [requestId], references: [requestID],onDelete: Cascade)
-  destination   String //ปลายทาง
-  riceType      String // ประเภทข้าว
-  vehicleName   String // ชื่อรถ
-  marker        String // เครื่องหมาย
+  descriptionID   String  @id @default(uuid())
+  requestId       String
+  request         Request @relation(fields: [requestId], references: [requestID], onDelete: Cascade)
+  destination     String //ปลายทาง
+  riceType        String // ประเภทข้าว
+  vehicleName     String // ชื่อรถ
+  marker          String // เครื่องหมาย
   licenseNumber   String // เลขที่ใบอนุญาต
   licenseDetailID String? // link ไป BufferRemain
-  quantity      Float
-  quantityUnit  String //ชนิดกระสอบ
-  grossWeight   Float
-  netWeightKGM  Float?
-  netWeightW    Float?
-  netWeightTON  Float?
-  index         Int?
-
+  quantity        Float
+  quantityUnit    String //ชนิดกระสอบ
+  grossWeight     Float
+  netWeightKGM    Float?
+  netWeightW      Float?
+  netWeightTON    Float?
+  index           Int?
 
   createdAt             DateTime                @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
   updatedAt             DateTime                @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
   validate_Check_Weight validate_Check_Weight[]
+
+  @@index([requestId])
+  @@index([licenseDetailID])
 }
 
 model validate_Check_Weight {
-  checkWeightID     String  @id @default(uuid())
-  
+  checkWeightID String @id @default(uuid())
 
-  jobID             Int? //ชื่อ job id
-  staffID           String?
-  staffName         String?
-  status            Boolean
-  supplierName      String?
-  time               DateTime?
+  jobID            Int? //ชื่อ job id
+  staffID          String?
+  staffName        String?
+  status           Boolean
+  supplierName     String?
+  time             DateTime?
   // vesselName        String?
-  noOfBags          Float?
-  grossWeight       Float?
-  netWeightW        Float?
-  netWeightTon      Float?
-  totalGrossWeight  Float?
-  totalNetWeight    Float?
-  totalTareWeight   Float?
-  remainWeight      Float?
+  noOfBags         Float?
+  grossWeight      Float?
+  netWeightW       Float?
+  netWeightTon     Float?
+  totalGrossWeight Float?
+  totalNetWeight   Float?
+  totalTareWeight  Float?
+  remainWeight     Float?
   weightPerTon     Float?
-  goDown            String?
-  loadingDetails    String?
-  specialJob   String? // งานพิเศษ
-  statusContinue           String?
-  
-  note             String?
-  vehicleName     String?
-  riceName        String?
-  quantity       Float?
-  
+  goDown           String?
+  loadingDetails   String?
+  specialJob       String? // งานพิเศษ
+  statusContinue   String?
+
+  note        String?
+  vehicleName String?
+  riceName    String?
+  quantity    Float?
+
   descriptionID String
   requestID     String
 
-  createdAt     DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt     DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
+  updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 
-  request     Request     @relation(fields: [requestID], references: [requestID])
-  description Description @relation(fields: [descriptionID], references: [descriptionID])
+  request     Request           @relation(fields: [requestID], references: [requestID])
+  description Description       @relation(fields: [descriptionID], references: [descriptionID])
   // licenseID           String
-    certificate certificatesheet?
+  certificate certificatesheet?
+
+  @@index([requestID])
+  @@index([descriptionID])
 }
 
-
-
 model certificatesheet {
-  certificateSheetID String   @id @default(uuid())
-   checkWeightID String? @unique
-  checkWeight   validate_Check_Weight? @relation(fields: [checkWeightID], references: [checkWeightID])
-  certNo    Int? 
-  paperNoOriginal  Int? @unique
-  paperNoCopy Int? @unique
-  licenseNumber      String? 
+  certificateSheetID String                 @id @default(uuid())
+  checkWeightID      String?                @unique
+  checkWeight        validate_Check_Weight? @relation(fields: [checkWeightID], references: [checkWeightID])
+  certNo             Int?
+  paperNoOriginal    Int?                   @unique
+  paperNoCopy        Int?                   @unique
+  licenseNumber      String?
   jobID              Int
- 
-  index             Int?
-  specialJob         String?
-  No                 Int?
-  title              String?
-  companyName        String?
-  surveyLocateNameThai String?
-  portName             String? // ท่าเรือ
-  destination   String? // ประเทศปลายทาง
-  netWeightTON  Float?
- riceType      String?
- note          String?
- dateCertificate        DateTime?
- quantity       Float?
- unit            String?
- descriptionOfGoodsLine1 String?
-descriptionOfGoodsLine2 String?
-descriptionOfGoodsLine3 String?
-packing String?
-unitKGS_Nett Float?
-marks String?
-shipper String?
-goDown String? //Place of Loading
-dateOfLoading DateTime?
-dateCheckWeight DateTime?
-shippingPort String?
-carryingVessel String?
-qualityLine1 String?
-qualityLine2 String?
-packingLine1 String?
-packingLine2 String?
-packingLine3 String?
-weight String?
-totalGrossWeight Float?
-totalTareWeight Float?
-totalNettWeight Float?
-status            Boolean
-applyGodown Boolean?
 
-  createdAt          DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt          DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  index                   Int?
+  specialJob              String?
+  No                      Int?
+  title                   String?
+  companyName             String?
+  surveyLocateNameThai    String?
+  portName                String? // ท่าเรือ
+  destination             String? // ประเทศปลายทาง
+  netWeightTON            Float?
+  riceType                String?
+  note                    String?
+  dateCertificate         DateTime?
+  quantity                Float?
+  unit                    String?
+  descriptionOfGoodsLine1 String?
+  descriptionOfGoodsLine2 String?
+  descriptionOfGoodsLine3 String?
+  packing                 String?
+  unitKGS_Nett            Float?
+  marks                   String?
+  shipper                 String?
+  goDown                  String? //Place of Loading
+  dateOfLoading           DateTime?
+  dateCheckWeight         DateTime?
+  shippingPort            String?
+  carryingVessel          String?
+  qualityLine1            String?
+  qualityLine2            String?
+  packingLine1            String?
+  packingLine2            String?
+  packingLine3            String?
+  weight                  String?
+  totalGrossWeight        Float?
+  totalTareWeight         Float?
+  totalNettWeight         Float?
+  status                  Boolean
+  applyGodown             Boolean?
 
+  createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
+  updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
   // @@map("certificatesheet")
+
+  @@index([dateCheckWeight])
 }
 
 model User {
-  id            String   @unique @default(uuid())
+  id            String   @id @default(uuid())
   email         String   @unique
   hashpassword  String
-  password      String   @unique
   roleUserLevel String //Root-Admin,Super-Admin,Subroot-Admin,"User" 
   createdAt     DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
   updatedAt     DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
 
 model orderBill {
-  orderBillID String   @id @default(uuid())
+  orderBillID String    @id @default(uuid())
   status      String // สถานะการชำระเงิน
-  date           DateTime?
-  createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  date        DateTime?
+  createdAt   DateTime  @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
+  updatedAt   DateTime  @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 
   // Relations
   physicalAnalyses physicalAnalysis[]
@@ -282,123 +286,117 @@ model orderBill {
 }
 
 model physicalAnalysis {
-  physicalAnalysisID String   @id @default(uuid())
+  physicalAnalysisID String    @id @default(uuid())
   orderBillID        String
-  orderBill          orderBill @relation(fields: [orderBillID], references: [orderBillID],onDelete: Cascade)
+  orderBill          orderBill @relation(fields: [orderBillID], references: [orderBillID], onDelete: Cascade)
 
-  orderNo        String
-  date           DateTime
-  companyName    String
+  orderNo          String
+  date             DateTime
+  companyName      String
   physicalAnalysis Boolean
   physicalChemical String[]
-  totalPrice     Float?
-  note           String?
+  totalPrice       Float?
+  note             String?
 
   createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
   updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
 
 model extraInvoice {
-  extraInvoiceID String   @id @default(uuid())
+  extraInvoiceID String    @id @default(uuid())
   orderBillID    String
-  orderBill      orderBill @relation(fields: [orderBillID], references: [orderBillID],onDelete: Cascade)
+  orderBill      orderBill @relation(fields: [orderBillID], references: [orderBillID], onDelete: Cascade)
 
-  orderNo        String
-  companyName    String
-  numberSample   Float?
-  pricePerUnit   Float?
-  totalPrice     Float?
-  note           String?
-  date           DateTime
+  orderNo      String
+  companyName  String
+  numberSample Float?
+  pricePerUnit Float?
+  totalPrice   Float?
+  note         String?
+  date         DateTime
 
   createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
   updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
 
 model surveyName {
-  surveyNameID  String      @id @default(uuid())
+  surveyNameID  String       @id @default(uuid())
   amphoes       String
   changwat      String
   surveyNameEN  String
   surveyNameTH  String
   goDownGroupID String?
   goDownGroup   goDownGroup? @relation(fields: [goDownGroupID], references: [goDownGroupID])
-  createdAt     DateTime    @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt     DateTime    @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  createdAt     DateTime     @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
+  updatedAt     DateTime     @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
+
 model staff {
   financeAdvances FinanceAdvance[]
-  fundMemberNo String?
-  staffID    String   @id @default(uuid())
-  staffNo   Int    @unique 
-  staffName  String?
-  email      String   @unique
-  phone      String?
-  position   String?
-  createdAt  DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt  DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  fundMemberNo    String?
+  staffID         String           @id @default(uuid())
+  staffNo         Int              @unique
+  staffName       String?
+  email           String           @unique
+  phone           String?
+  position        String?
+  createdAt       DateTime         @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
+  updatedAt       DateTime         @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
-model sellingLiquids {
-  sellingLiquidsID String   @id @default(uuid())
-  orderBillID      String
-  orderBill        orderBill @relation(fields: [orderBillID], references: [orderBillID],onDelete: Cascade)
 
-  orderNo          String
-  companyName      String
-  date             DateTime
-  liquidsBoolean   Boolean
-  numberNo1        Float?
-  pricePerUnitNo1  Float?
-  totalPriceNo1    Float?
-  numberNo2        Float?
-  pricePerUnitNo2  Float?
-  totalPriceNo2    Float?
+model sellingLiquids {
+  sellingLiquidsID String    @id @default(uuid())
+  orderBillID      String
+  orderBill        orderBill @relation(fields: [orderBillID], references: [orderBillID], onDelete: Cascade)
+
+  orderNo         String
+  companyName     String
+  date            DateTime
+  liquidsBoolean  Boolean
+  numberNo1       Float?
+  pricePerUnitNo1 Float?
+  totalPriceNo1   Float?
+  numberNo2       Float?
+  pricePerUnitNo2 Float?
+  totalPriceNo2   Float?
 
   createdAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
   updatedAt DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
 
-
-model riceManage{
+model riceManage {
   riceManageID String   @id @default(uuid())
-  riceNameEng String?
+  riceNameEng  String?
   riceNameThai String?
-  riceCodeT String?
-  riceCode1 String?
-  riceCode2 String? 
-  riceType String?
-  createdAt    DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt    DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
-}
-model cerfificateDetail {
-  certificateDetailID String   @id @default(uuid())
-  DescriptionOfGoods String?
-  Packing            String?
+  riceCodeT    String?
+  riceCode1    String?
+  riceCode2    String?
+  riceType     String?
   createdAt    DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
   updatedAt    DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
 
 model packing {
-  packingID String   @id @default(uuid())
+  packingID   String   @id @default(uuid())
   packingName String?
-  unit String?
-  createdAt    DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt    DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+  unit        String?
+  createdAt   DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
+  updatedAt   DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
 
-model entireCertificate{
-  entireCertificateID String   @id @default(uuid())
-  orderbillNo Int?
-  certificateType String?
-  shipper String?
-  destination String?
-  invoice String?
-  note String?
-  shipping String
-  statusAccounting Boolean
-  date  DateTime?
-  createdAt    DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
-  updatedAt    DateTime @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
+model entireCertificate {
+  entireCertificateID String    @id @default(uuid())
+  orderbillNo         Int?
+  certificateType     String?
+  shipper             String?
+  destination         String?
+  invoice             String?
+  note                String?
+  shipping            String
+  statusAccounting    Boolean
+  date                DateTime?
+  createdAt           DateTime  @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())"))
+  updatedAt           DateTime  @default(dbgenerated("timezone('Asia/Ho_Chi_Minh', now())")) @updatedAt
 }
 
 model goDownGroup {
@@ -417,23 +415,24 @@ enum FinanceInvoiceSource {
 }
 
 model FinanceInvoice {
-  id             String   @id @default(uuid())
+  id                String                    @id @default(uuid())
   // JOB invoices link the Request; service invoices keep requestId null and use sourceType + sourceId.
-  requestId      String?  @unique
-  request        Request? @relation(fields: [requestId], references: [requestID], onDelete: Restrict)
-  sourceType     FinanceInvoiceSource @default(JOB)
-  sourceId       String?
-  idempotencyKey String   @unique
-  previewVersion String
-  documentNo     String   @unique
-  issuedDate     String
-  issuedBy       String
-  snapshot       Json
-  billingLine    FinanceBillingLine?
+  requestId         String?                   @unique
+  request           Request?                  @relation(fields: [requestId], references: [requestID], onDelete: Restrict)
+  sourceType        FinanceInvoiceSource      @default(JOB)
+  sourceId          String?
+  idempotencyKey    String                    @unique
+  previewVersion    String
+  documentNo        String                    @unique
+  issuedDate        String
+  issuedBy          String
+  snapshot          Json
+  billingLine       FinanceBillingLine?
   receiptAllocation FinanceReceiptAllocation?
-  createdAt      DateTime @default(now())
+  createdAt         DateTime                  @default(now())
 
   @@unique([sourceType, sourceId])
+  @@index([issuedDate])
 }
 
 /// Running numbers per document type. `period` is "YYYY-MM" for monthly sequences, "ALL" for billing notes.
@@ -446,23 +445,23 @@ model FinanceDocumentCounter {
 }
 
 model FinanceBillingNote {
-  id          String   @id @default(uuid())
-  documentNo  String   @unique
-  issuedDate  String
-  dueDate     String
-  issuedBy    String
-  paidAt      DateTime?
-  paidBy      String?
-  totals      Json
-  lines       FinanceBillingLine[]
-  receipts    FinanceReceipt[]
+  id         String               @id @default(uuid())
+  documentNo String               @unique
+  issuedDate String
+  dueDate    String
+  issuedBy   String
+  paidAt     DateTime?
+  paidBy     String?
+  totals     Json
+  lines      FinanceBillingLine[]
+  receipt    FinanceReceipt?
 }
 
 model FinanceBillingLine {
   billingNoteId String
-  invoiceId     String   @unique
+  invoiceId     String             @unique
   billingNote   FinanceBillingNote @relation(fields: [billingNoteId], references: [id], onDelete: Restrict)
-  invoice       FinanceInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  invoice       FinanceInvoice     @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
 
   @@id([billingNoteId, invoiceId])
 }
@@ -474,15 +473,15 @@ enum FinancePaymentMethod {
 }
 
 model FinanceReceipt {
-  id             String                @id @default(uuid())
-  documentNo     String                @unique
+  id             String                     @id @default(uuid())
+  documentNo     String                     @unique
   issuedDate     String
   receivedDate   String
   issuedBy       String
   paymentMethod  FinancePaymentMethod
-  total          Decimal               @db.Decimal(14, 2)
-  billingNoteId  String?
-  billingNote    FinanceBillingNote?   @relation(fields: [billingNoteId], references: [id], onDelete: Restrict)
+  total          Decimal                    @db.Decimal(14, 2)
+  billingNoteId  String                     @unique
+  billingNote    FinanceBillingNote         @relation(fields: [billingNoteId], references: [id], onDelete: Restrict)
   allocations    FinanceReceiptAllocation[]
   remittanceLine FinanceRemittanceLine?
 
@@ -491,8 +490,8 @@ model FinanceReceipt {
 
 model FinanceReceiptAllocation {
   receiptId String
-  invoiceId String @unique
-  amount    Decimal @db.Decimal(14, 2)
+  invoiceId String         @unique
+  amount    Decimal        @db.Decimal(14, 2)
   receipt   FinanceReceipt @relation(fields: [receiptId], references: [id], onDelete: Restrict)
   invoice   FinanceInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
 
@@ -500,8 +499,8 @@ model FinanceReceiptAllocation {
 }
 
 model FinanceRemittance {
-  id           String   @id @default(uuid())
-  documentNo   String   @unique
+  id           String                  @id @default(uuid())
+  documentNo   String                  @unique
   issuedDate   String
   issuedBy     String
   methodTotals Json
@@ -510,9 +509,9 @@ model FinanceRemittance {
 
 model FinanceRemittanceLine {
   remittanceId String
-  receiptId    String @unique
+  receiptId    String            @unique
   remittance   FinanceRemittance @relation(fields: [remittanceId], references: [id], onDelete: Restrict)
-  receipt      FinanceReceipt @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  receipt      FinanceReceipt    @relation(fields: [receiptId], references: [id], onDelete: Restrict)
 
   @@id([remittanceId, receiptId])
 }

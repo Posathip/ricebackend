@@ -39,7 +39,7 @@ function upsert(model, key, value, fields) {
 
 async function seed(tx, hash) {
   await upsert(tx.user, 'email', email, {
-    hashpassword: hash, password: hash, roleUserLevel: 'User',
+    hashpassword: hash, roleUserLevel: 'User',
   });
   const checker = await tx.staff.upsert({
     where: { email },
@@ -69,9 +69,6 @@ async function seed(tx, hash) {
   });
   await upsert(tx.riceManage, 'riceManageID', id(8), {
     riceNameThai: 'ข้าวขาว 5%', riceNameEng: 'Thai White Rice 5%', riceCodeT: 'TEST-02', riceCode1: '02', riceCode2: '02', riceType: 'ข้าวขาว',
-  });
-  await upsert(tx.cerfificateDetail, 'certificateDetailID', id(9), {
-    DescriptionOfGoods: 'THAI HOM MALI RICE', Packing: '50 KG NET PER BAG',
   });
 
   for (const [index, licenseNumber, exporter, maxKg] of [

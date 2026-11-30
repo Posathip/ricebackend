@@ -195,6 +195,7 @@ async function capture() {
     const q = (await call('GET', `/finance/getbillingsources?sourceType=${sourceType}&page=1`, admin)).body;
     for (const row of q.data ?? []) if (JSON.stringify(row).match(/9019|90299|GOLDEN/)) sources.push({ sourceType, row });
   }
+  sources.sort((x, y) => `${x.sourceType}:${x.row.reference}`.localeCompare(`${y.sourceType}:${y.row.reference}`));
   for (const { sourceType, row } of sources) {
     const sourceId = row.id ?? row.sourceId ?? row.orderBillID ?? row.entireCertificateID;
     const q = `sourceType=${sourceType}&sourceId=${sourceId}&companyId=${payer}`;

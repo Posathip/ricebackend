@@ -3836,113 +3836,6 @@
     "kind": "PREVIEW",
     "lines": [
      {
-      "label": "วิเคราะห์ทางกายภาพ/เคมี",
-      "quantity": "1",
-      "rate": "480.00",
-      "subtotal": "480.00",
-      "total": "513.60",
-      "unit": "รายการ",
-      "vat": "33.60"
-     }
-    ],
-    "payer": {
-     "billingAddress": "ที่อยู่ทดสอบ กรุงเทพมหานคร",
-     "billingBranch": "00000",
-     "billingTaxId": "0000000000000",
-     "companyID": "f1900000-4567-4000-a001-000000000001",
-     "companyNameTH": "Rice Smoke Company",
-     "customerCode": "000123",
-     "membershipStatus": "MEMBER"
-    },
-    "reference": "90199",
-    "requestId": null,
-    "sourceId": "<id>",
-    "sourceType": "ANALYSIS",
-    "specialJob": null,
-    "tonnes": null,
-    "totals": {
-     "subtotal": "480.00",
-     "total": "513.60",
-     "vat": "33.60"
-    },
-    "vatRate": "7.00",
-    "weightKg": null
-   }
-  },
-  "method": "GET",
-  "name": "previewserviceinvoice",
-  "status": 200,
-  "url": "/finance/previewserviceinvoice?sourceType=ANALYSIS&sourceId=<id>&companyId=f1900000-4567-4000-a001-000000000001"
- },
- {
-  "body": {
-   "data": {
-    "billingNote": null,
-    "billingStatus": "NOT_BILLED",
-    "documentNo": "691100002",
-    "id": "<id>",
-    "issuedDate": "<TODAY>",
-    "paymentStatus": "UNPAID",
-    "receipt": null,
-    "snapshot": {
-     "certificateType": null,
-     "jobDate": null,
-     "jobId": null,
-     "lines": [
-      {
-       "label": "วิเคราะห์ทางกายภาพ/เคมี",
-       "quantity": "1",
-       "rate": "480.00",
-       "subtotal": "480.00",
-       "total": "513.60",
-       "unit": "รายการ",
-       "vat": "33.60"
-      }
-     ],
-     "payer": {
-      "billingAddress": "ที่อยู่ทดสอบ กรุงเทพมหานคร",
-      "billingBranch": "00000",
-      "billingTaxId": "0000000000000",
-      "companyID": "f1900000-4567-4000-a001-000000000001",
-      "companyNameTH": "Rice Smoke Company",
-      "customerCode": "000123",
-      "membershipStatus": "MEMBER"
-     },
-     "reference": "90199",
-     "requestId": null,
-     "sourceId": "<id>",
-     "sourceType": "ANALYSIS",
-     "specialJob": null,
-     "tonnes": null,
-     "totals": {
-      "subtotal": "480.00",
-      "total": "513.60",
-      "vat": "33.60"
-     },
-     "vatRate": "7.00",
-     "weightKg": null
-    }
-   }
-  },
-  "method": "POST",
-  "name": "createserviceinvoice",
-  "req": {
-   "companyId": "f1900000-4567-4000-a001-000000000001",
-   "sourceId": "<id>",
-   "sourceType": "ANALYSIS"
-  },
-  "status": 201,
-  "url": "/finance/createserviceinvoice"
- },
- {
-  "body": {
-   "data": {
-    "certificateType": null,
-    "jobDate": null,
-    "jobId": null,
-    "kind": "PREVIEW",
-    "lines": [
-     {
       "label": "จำหน่ายน้ำยา",
       "quantity": "2",
       "rate": "150.00",
@@ -3995,7 +3888,7 @@
    "data": {
     "billingNote": null,
     "billingStatus": "NOT_BILLED",
-    "documentNo": "691100003",
+    "documentNo": "691100002",
     "id": "<id>",
     "issuedDate": "<TODAY>",
     "paymentStatus": "UNPAID",
@@ -4043,6 +3936,113 @@
       "subtotal": "600.00",
       "total": "642.00",
       "vat": "42.00"
+     },
+     "vatRate": "7.00",
+     "weightKg": null
+    }
+   }
+  },
+  "method": "POST",
+  "name": "createserviceinvoice",
+  "req": {
+   "companyId": "f1900000-4567-4000-a001-000000000001",
+   "sourceId": "<id>",
+   "sourceType": "ANALYSIS"
+  },
+  "status": 201,
+  "url": "/finance/createserviceinvoice"
+ },
+ {
+  "body": {
+   "data": {
+    "certificateType": null,
+    "jobDate": null,
+    "jobId": null,
+    "kind": "PREVIEW",
+    "lines": [
+     {
+      "label": "วิเคราะห์ทางกายภาพ/เคมี",
+      "quantity": "1",
+      "rate": "480.00",
+      "subtotal": "480.00",
+      "total": "513.60",
+      "unit": "รายการ",
+      "vat": "33.60"
+     }
+    ],
+    "payer": {
+     "billingAddress": "ที่อยู่ทดสอบ กรุงเทพมหานคร",
+     "billingBranch": "00000",
+     "billingTaxId": "0000000000000",
+     "companyID": "f1900000-4567-4000-a001-000000000001",
+     "companyNameTH": "Rice Smoke Company",
+     "customerCode": "000123",
+     "membershipStatus": "MEMBER"
+    },
+    "reference": "90199",
+    "requestId": null,
+    "sourceId": "<id>",
+    "sourceType": "ANALYSIS",
+    "specialJob": null,
+    "tonnes": null,
+    "totals": {
+     "subtotal": "480.00",
+     "total": "513.60",
+     "vat": "33.60"
+    },
+    "vatRate": "7.00",
+    "weightKg": null
+   }
+  },
+  "method": "GET",
+  "name": "previewserviceinvoice",
+  "status": 200,
+  "url": "/finance/previewserviceinvoice?sourceType=ANALYSIS&sourceId=<id>&companyId=f1900000-4567-4000-a001-000000000001"
+ },
+ {
+  "body": {
+   "data": {
+    "billingNote": null,
+    "billingStatus": "NOT_BILLED",
+    "documentNo": "691100003",
+    "id": "<id>",
+    "issuedDate": "<TODAY>",
+    "paymentStatus": "UNPAID",
+    "receipt": null,
+    "snapshot": {
+     "certificateType": null,
+     "jobDate": null,
+     "jobId": null,
+     "lines": [
+      {
+       "label": "วิเคราะห์ทางกายภาพ/เคมี",
+       "quantity": "1",
+       "rate": "480.00",
+       "subtotal": "480.00",
+       "total": "513.60",
+       "unit": "รายการ",
+       "vat": "33.60"
+      }
+     ],
+     "payer": {
+      "billingAddress": "ที่อยู่ทดสอบ กรุงเทพมหานคร",
+      "billingBranch": "00000",
+      "billingTaxId": "0000000000000",
+      "companyID": "f1900000-4567-4000-a001-000000000001",
+      "companyNameTH": "Rice Smoke Company",
+      "customerCode": "000123",
+      "membershipStatus": "MEMBER"
+     },
+     "reference": "90199",
+     "requestId": null,
+     "sourceId": "<id>",
+     "sourceType": "ANALYSIS",
+     "specialJob": null,
+     "tonnes": null,
+     "totals": {
+      "subtotal": "480.00",
+      "total": "513.60",
+      "vat": "33.60"
      },
      "vatRate": "7.00",
      "weightKg": null
@@ -4183,18 +4183,18 @@
      "id": "<id>",
      "issuedDate": "<TODAY>",
      "jobId": null,
-     "reference": "90199",
+     "reference": "90198",
      "sourceType": "ANALYSIS",
-     "total": "513.60"
+     "total": "642.00"
     },
     {
      "documentNo": "691100003",
      "id": "<id>",
      "issuedDate": "<TODAY>",
      "jobId": null,
-     "reference": "90198",
+     "reference": "90199",
      "sourceType": "ANALYSIS",
-     "total": "642.00"
+     "total": "513.60"
     },
     {
      "documentNo": "691100004",
@@ -4269,18 +4269,18 @@
       "id": "<id>",
       "issuedDate": "<TODAY>",
       "jobId": null,
-      "reference": "90199",
+      "reference": "90198",
       "sourceType": "ANALYSIS",
-      "total": "513.60"
+      "total": "642.00"
      },
      {
       "documentNo": "691100003",
       "id": "<id>",
       "issuedDate": "<TODAY>",
       "jobId": null,
-      "reference": "90198",
+      "reference": "90199",
       "sourceType": "ANALYSIS",
-      "total": "642.00"
+      "total": "513.60"
      },
      {
       "documentNo": "691100004",
@@ -4475,13 +4475,22 @@
      "jobId": null,
      "lines": [
       {
-       "label": "วิเคราะห์ทางกายภาพ/เคมี",
-       "quantity": "1",
-       "rate": "480.00",
-       "subtotal": "480.00",
-       "total": "513.60",
-       "unit": "รายการ",
-       "vat": "33.60"
+       "label": "จำหน่ายน้ำยา",
+       "quantity": "2",
+       "rate": "150.00",
+       "subtotal": "300.00",
+       "total": "321.00",
+       "unit": "หน่วย",
+       "vat": "21.00"
+      },
+      {
+       "label": "จำหน่ายน้ำยา",
+       "quantity": "3",
+       "rate": "100.00",
+       "subtotal": "300.00",
+       "total": "321.00",
+       "unit": "หน่วย",
+       "vat": "21.00"
       }
      ],
      "payer": {
@@ -4493,16 +4502,16 @@
       "customerCode": "000123",
       "membershipStatus": "MEMBER"
      },
-     "reference": "90199",
+     "reference": "90198",
      "requestId": null,
      "sourceId": "<id>",
      "sourceType": "ANALYSIS",
      "specialJob": null,
      "tonnes": null,
      "totals": {
-      "subtotal": "480.00",
-      "total": "513.60",
-      "vat": "33.60"
+      "subtotal": "600.00",
+      "total": "642.00",
+      "vat": "42.00"
      },
      "vatRate": "7.00",
      "weightKg": null
@@ -4543,22 +4552,13 @@
      "jobId": null,
      "lines": [
       {
-       "label": "จำหน่ายน้ำยา",
-       "quantity": "2",
-       "rate": "150.00",
-       "subtotal": "300.00",
-       "total": "321.00",
-       "unit": "หน่วย",
-       "vat": "21.00"
-      },
-      {
-       "label": "จำหน่ายน้ำยา",
-       "quantity": "3",
-       "rate": "100.00",
-       "subtotal": "300.00",
-       "total": "321.00",
-       "unit": "หน่วย",
-       "vat": "21.00"
+       "label": "วิเคราะห์ทางกายภาพ/เคมี",
+       "quantity": "1",
+       "rate": "480.00",
+       "subtotal": "480.00",
+       "total": "513.60",
+       "unit": "รายการ",
+       "vat": "33.60"
       }
      ],
      "payer": {
@@ -4570,16 +4570,16 @@
       "customerCode": "000123",
       "membershipStatus": "MEMBER"
      },
-     "reference": "90198",
+     "reference": "90199",
      "requestId": null,
      "sourceId": "<id>",
      "sourceType": "ANALYSIS",
      "specialJob": null,
      "tonnes": null,
      "totals": {
-      "subtotal": "600.00",
-      "total": "642.00",
-      "vat": "42.00"
+      "subtotal": "480.00",
+      "total": "513.60",
+      "vat": "33.60"
      },
      "vatRate": "7.00",
      "weightKg": null
@@ -6797,7 +6797,7 @@
       "documentNo": "691100002",
       "id": "<id>"
      },
-     "reference": "90199"
+     "reference": "90198"
     },
     {
      "company": "Rice Smoke Company",
@@ -6807,7 +6807,7 @@
       "documentNo": "691100003",
       "id": "<id>"
      },
-     "reference": "90198"
+     "reference": "90199"
     },
     {
      "company": "บริษัท ข้าวทดสอบอ่าวไทย จำกัด",
