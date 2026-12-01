@@ -4333,41 +4333,46 @@
  },
  {
   "body": {
-   "data": [
-    {
-     "documentNo": "691100001",
-     "id": "<id>",
-     "issuedDate": "<TODAY>",
-     "paymentMethod": "TRANSFER",
-     "receivedDate": "<TODAY>",
-     "total": "1797.60"
-    }
-   ]
-  },
-  "method": "GET",
-  "name": "getremittablereceipts",
-  "status": 200,
-  "url": "/finance/getremittablereceipts?receiptId=<id>"
- },
- {
-  "body": {
    "data": {
-    "documentNo": "RV-11-0001-69",
-    "id": "<id>",
-    "issuedDate": "<TODAY>",
+    "count": 1,
     "methodTotals": {
      "CASH": "0.00",
      "CHECK": "0.00",
      "TRANSFER": "1797.60"
-    }
+    },
+    "pendingCount": 1,
+    "receiptIssuedDate": "<TODAY>",
+    "remittance": null,
+    "total": "1797.60"
+   }
+  },
+  "method": "GET",
+  "name": "getremittablereceipts",
+  "status": 200,
+  "url": "/finance/getremittablereceipts?receiptIssuedDate=<TODAY>"
+ },
+ {
+  "body": {
+   "data": {
+    "count": 1,
+    "methodTotals": {
+     "CASH": "0.00",
+     "CHECK": "0.00",
+     "TRANSFER": "1797.60"
+    },
+    "pendingCount": 0,
+    "receiptIssuedDate": "<TODAY>",
+    "remittance": {
+     "documentNo": "RV-11-0001-69",
+     "id": "<id>"
+    },
+    "total": "1797.60"
    }
   },
   "method": "POST",
   "name": "createremittance",
   "req": {
-   "receiptIds": [
-    "<id>"
-   ]
+   "receiptIssuedDate": "<TODAY>"
   },
   "status": 201,
   "url": "/finance/createremittance"

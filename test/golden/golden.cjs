@@ -215,10 +215,10 @@ async function capture() {
     const rc = await rec('createreceipt', 'POST', '/finance/createreceipt', {
       billingNoteId, amount: total, receivedDate: day, paymentMethod: 'TRANSFER',
     });
-    const receiptId = rc.body.data?.id;
-    if (receiptId) {
-      await rec('getremittablereceipts', 'GET', `/finance/getremittablereceipts?receiptId=${receiptId}`);
-      await rec('createremittance', 'POST', '/finance/createremittance', { receiptIds: [receiptId] });
+    const receiptIssuedDate = rc.body.data?.issuedDate;
+    if (receiptIssuedDate) {
+      await rec('getremittablereceipts', 'GET', `/finance/getremittablereceipts?receiptIssuedDate=${receiptIssuedDate}`);
+      await rec('createremittance', 'POST', '/finance/createremittance', { receiptIssuedDate });
     }
   }
   for (const id of invoiceIds) await rec('getinvoice', 'GET', `/finance/getinvoice/${id}`);

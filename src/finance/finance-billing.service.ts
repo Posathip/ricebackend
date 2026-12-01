@@ -69,7 +69,7 @@ export class FinanceBillingService {
     const receipts = new Map(note.lines.flatMap(({ invoice }) => {
       const receipt = invoice.receiptAllocation?.receipt;
       return receipt ? [[receipt.id, {
-        id: receipt.id, documentNo: receipt.documentNo, paymentMethod: receipt.paymentMethod,
+        id: receipt.id, documentNo: receipt.documentNo, issuedDate: receipt.issuedDate, paymentMethod: receipt.paymentMethod,
         remittance: receipt.remittanceLine?.remittance ?? null,
       }] as const] : [];
     }));

@@ -73,6 +73,7 @@ export interface FinanceExportDocument {
   vatRate?: string;
   dueDate?: string;
   receivedDate?: string;
+  receiptIssuedDate?: string;
   billingNoteNo?: string;
   paymentMethod?: FinancePaymentMethod;
   methodTotals?: Partial<Record<FinancePaymentMethod, string>>;
@@ -214,27 +215,35 @@ export class FinanceExportService {
   }
 
   private async remittance(id: string): Promise<FinanceExportDocument> {
-    const remit = await this.prisma.financeRemittance.findUnique({
-      where: { id },
-      include: {
-        lines: {
-          include: { receipt: { include: { allocations: { include: { invoice: true } } } } },
-          orderBy: { receipt: { documentNo: 'asc' } },
+    return this.prisma.$transaction(async (tx) => {
+      const remit = await tx.financeRemittance.findUnique({
+        where: { id },
+        include: {
+          lines: {
+            include: { receipt: { include: { allocations: { include: { invoice: true } } } } },
+            orderBy: { receipt: { documentNo: 'asc' } },
+          },
         },
-      },
-    });
-    if (!remit?.lines.length) throw new NotFoundException('ไม่พบใบนำส่ง');
-    const lines = remit.lines.map(({ receipt }) => {
-      const totals = totalsFor(receipt.allocations.map(({ invoice }) => snapshot(invoice).totals));
+      });
+      if (!remit?.lines.length) throw new NotFoundException('ไม่พบใบนำส่ง');
+      if (remit.receiptIssuedDate && await tx.financeReceipt.count({
+        where: { issuedDate: remit.receiptIssuedDate, remittanceLine: null },
+      })) {
+        throw new ConflictException('มีใบเสร็จเพิ่ม กรุณาออกใบนำส่งซ้ำที่แท็บใบนำส่งรายวันก่อนส่งออก');
+      }
+      const lines = remit.lines.map(({ receipt }) => {
+        const totals = totalsFor(receipt.allocations.map(({ invoice }) => snapshot(invoice).totals));
+        return {
+          ...totals, reference: receipt.documentNo, date: remit.receiptIssuedDate ?? receipt.receivedDate,
+          method: receipt.paymentMethod, total: receipt.total.toFixed(2),
+        };
+      });
       return {
-        ...totals, reference: receipt.documentNo, date: receipt.receivedDate,
-        method: receipt.paymentMethod, total: receipt.total.toFixed(2),
+        type: FinanceExportType.REMITTANCE, documentNo: remit.documentNo, issuedDate: remit.issuedDate,
+        receiptIssuedDate: remit.receiptIssuedDate ?? undefined,
+        methodTotals: remit.methodTotals as Partial<Record<FinancePaymentMethod, string>>,
+        totals: totalsFor(lines), lines,
       };
-    });
-    return {
-      type: FinanceExportType.REMITTANCE, documentNo: remit.documentNo, issuedDate: remit.issuedDate,
-      methodTotals: remit.methodTotals as Partial<Record<FinancePaymentMethod, string>>,
-      totals: totalsFor(lines), lines,
-    };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   }
 }

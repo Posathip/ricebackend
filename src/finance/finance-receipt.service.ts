@@ -80,6 +80,7 @@ export class FinanceReceiptService {
       }
       const issuedDate = financeDate();
       if (receivedDate > issuedDate) throw new BadRequestException('วันที่รับเงินต้องไม่เป็นวันในอนาคต');
+      await this.lockReceiptDay(tx, issuedDate);
       const documentNo = await nextFinanceDocumentNo(tx, 'RECEIPT', issuedDate);
       const receipt = await tx.financeReceipt.create({
         data: {
@@ -96,53 +97,83 @@ export class FinanceReceiptService {
     return result;
   }
 
-  async remittable(receiptId: string) {
-    const source = await this.prisma.financeReceipt.findUnique({ where: { id: receiptId } });
-    if (!source) throw new NotFoundException('ไม่พบใบเสร็จ');
-    const rows = await this.prisma.financeReceipt.findMany({
-      where: { receivedDate: source.receivedDate, remittanceLine: null },
-      orderBy: { documentNo: 'desc' },
-      take: 50,
-    });
-    return rows.map((receipt) => this.view(receipt));
+  async remittable(receiptIssuedDate: string) {
+    this.validateReceiptDay(receiptIssuedDate);
+    const { pendingIds, ...summary } = await this.readReceiptDay(this.prisma, receiptIssuedDate);
+    return { ...summary, pendingCount: pendingIds.length };
   }
 
-  async remit(receiptIds: string[], actorId: string) {
+  async remit(receiptIssuedDate: string, actorId: string) {
+    const issuedDate = this.validateReceiptDay(receiptIssuedDate);
     const result = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "FinanceReceipt"
-        WHERE "id" IN (${Prisma.join(receiptIds)}) ORDER BY "id" FOR UPDATE`;
-      const receipts = await tx.financeReceipt.findMany({
-        where: { id: { in: receiptIds } },
-        include: { remittanceLine: { include: { remittance: true } } },
-      });
-      if (receipts.length !== receiptIds.length) throw new NotFoundException('ไม่พบใบเสร็จบางรายการ');
-      const existing = receipts[0].remittanceLine?.remittance;
-      if (existing && receipts.every((receipt) => receipt.remittanceLine?.remittanceId === existing.id)) {
-        const count = await tx.financeRemittanceLine.count({ where: { remittanceId: existing.id } });
-        if (count === receipts.length) return { data: existing, created: false };
+      await this.lockReceiptDay(tx, receiptIssuedDate);
+      const { pendingIds, ...summary } = await this.readReceiptDay(tx, receiptIssuedDate);
+      if (!summary.count) throw new BadRequestException('ไม่พบใบเสร็จที่ออกในวันที่เลือก');
+      const data = { ...summary, pendingCount: 0 };
+      const lines = { createMany: { data: pendingIds.map((receiptId) => ({ receiptId })) } };
+      if (summary.remittance) {
+        if (pendingIds.length) {
+          await tx.financeRemittance.update({
+            where: { id: summary.remittance.id },
+            data: { receiptIssuedDate, methodTotals: summary.methodTotals, lines },
+          });
+        }
+        return { data, created: false };
       }
-      if (receipts.some((receipt) => receipt.remittanceLine)) throw new ConflictException('มีใบเสร็จที่นำส่งไปแล้ว');
-      if (new Set(receipts.map((receipt) => receipt.receivedDate)).size !== 1) {
-        throw new BadRequestException('เลือกใบเสร็จที่มีวันที่รับเงินวันเดียวกัน');
-      }
-      const methodTotals = { CHECK: new Prisma.Decimal(0), CASH: new Prisma.Decimal(0), TRANSFER: new Prisma.Decimal(0) };
-      for (const receipt of receipts) {
-        methodTotals[receipt.paymentMethod] = methodTotals[receipt.paymentMethod].plus(receipt.total);
-      }
-      const issuedDate = financeDate();
       const documentNo = await nextFinanceDocumentNo(tx, 'REMITTANCE', issuedDate);
-      const note = await tx.financeRemittance.create({
+      const remittance = await tx.financeRemittance.create({
         data: {
-          documentNo, issuedDate, issuedBy: actorId,
-          methodTotals: Object.fromEntries(Object.entries(methodTotals).map(([method, amount]) => [method, amount.toFixed(2)])),
-          lines: { create: receiptIds.map((receiptId) => ({ receiptId })) },
+          documentNo, issuedDate, receiptIssuedDate, issuedBy: actorId, methodTotals: summary.methodTotals,
+          lines,
         },
+        select: { id: true, documentNo: true },
       });
-      return { data: note, created: true };
+      return { data: { ...data, remittance }, created: true };
     });
-    if (result.created) Logger.log({ remittanceId: result.data.id, actorId }, FinanceReceiptService.name);
-    const { id, documentNo, issuedDate, methodTotals } = result.data;
-    return { data: { id, documentNo, issuedDate, methodTotals }, created: result.created };
+    if (result.created) Logger.log({ remittanceId: result.data.remittance?.id, actorId }, FinanceReceiptService.name);
+    return result;
+  }
+
+  private validateReceiptDay(receiptIssuedDate: string) {
+    const today = financeDate();
+    if (receiptIssuedDate > today) throw new BadRequestException('วันที่ออกใบเสร็จต้องไม่เป็นวันในอนาคต');
+    return today;
+  }
+
+  private async lockReceiptDay(tx: Prisma.TransactionClient, date: string) {
+    // Serialize receipt creation with remittance creation or refresh for the same Bangkok date.
+    const dayKey = Number(date.replaceAll('-', ''));
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(41001, ${dayKey}::integer)`;
+  }
+
+  private async readReceiptDay(db: Prisma.TransactionClient, receiptIssuedDate: string) {
+    const receipts = await db.financeReceipt.findMany({
+      where: { issuedDate: receiptIssuedDate },
+      select: {
+        id: true, paymentMethod: true, total: true,
+        remittanceLine: { select: { remittance: { select: { id: true, documentNo: true, receiptIssuedDate: true } } } },
+      },
+    });
+    const existing = receipts.find((receipt) => receipt.remittanceLine)?.remittanceLine?.remittance;
+    if (existing) {
+      const exactDay = existing.receiptIssuedDate === receiptIssuedDate || (existing.receiptIssuedDate === null &&
+        await db.financeRemittanceLine.count({
+          where: { remittanceId: existing.id, receipt: { issuedDate: { not: receiptIssuedDate } } },
+        }) === 0);
+      if (!exactDay || receipts.some((receipt) => receipt.remittanceLine && receipt.remittanceLine.remittance.id !== existing.id)) {
+        throw new ConflictException('ใบเสร็จของวันที่เลือกอยู่ในใบนำส่งเดิมหลายฉบับหรือรวมกับวันอื่น กรุณาตรวจประวัติเอกสารการเงิน');
+      }
+    }
+    const totals = { CHECK: new Prisma.Decimal(0), CASH: new Prisma.Decimal(0), TRANSFER: new Prisma.Decimal(0) };
+    for (const receipt of receipts) totals[receipt.paymentMethod] = totals[receipt.paymentMethod].plus(receipt.total);
+    return {
+      receiptIssuedDate,
+      count: receipts.length,
+      pendingIds: receipts.filter((receipt) => !receipt.remittanceLine).map((receipt) => receipt.id),
+      remittance: existing ? { id: existing.id, documentNo: existing.documentNo } : null,
+      methodTotals: { CHECK: totals.CHECK.toFixed(2), CASH: totals.CASH.toFixed(2), TRANSFER: totals.TRANSFER.toFixed(2) },
+      total: totals.CHECK.plus(totals.CASH).plus(totals.TRANSFER).toFixed(2),
+    };
   }
 
   private view(receipt: FinanceReceipt) {

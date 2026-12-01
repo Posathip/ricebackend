@@ -31,13 +31,10 @@ class CreateReceiptDto {
   paymentMethod!: FinancePaymentMethod;
 }
 
-class RemitReceiptsDto {
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(50)
-  @ArrayUnique()
-  @IsUUID(undefined, { each: true })
-  receiptIds!: string[];
+class RemittanceDayDto {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  receiptIssuedDate!: string;
 }
 
 type SignedRequest = FastifyRequest & { user: { id: string } };
@@ -70,20 +67,20 @@ export class FinanceReceiptController {
 
   @Get('getremittablereceipts')
   async remittable(
-    @Query('receiptId', ParseUUIDPipe) receiptId: string,
+    @Query() query: RemittanceDayDto,
     @Res({ passthrough: true }) response: FastifyReply,
   ) {
     response.header('Cache-Control', 'no-store');
-    return { data: await this.receipts.remittable(receiptId) };
+    return { data: await this.receipts.remittable(query.receiptIssuedDate) };
   }
 
   @Post('createremittance')
   async remit(
-    @Body() dto: RemitReceiptsDto, @Req() request: SignedRequest,
+    @Body() dto: RemittanceDayDto, @Req() request: SignedRequest,
     @Res({ passthrough: true }) response: FastifyReply,
   ) {
     response.header('Cache-Control', 'no-store');
-    const { data, created } = await this.receipts.remit(dto.receiptIds, request.user.id);
+    const { data, created } = await this.receipts.remit(dto.receiptIssuedDate, request.user.id);
     response.code(created ? 201 : 200);
     return { data };
   }

@@ -100,14 +100,21 @@ test('records one full receipt and confirms remittance using the stored payment 
   assert.equal(receipt.total, '321.00');
   assert.equal((await receiptRequest({...body, amount:'320.00'})).status, 409);
 
+  const day = { receiptIssuedDate: receipt.issuedDate };
+  const daily = await fetch(base + '/finance/getremittablereceipts?' + new URLSearchParams(day), {headers});
+  assert.equal(daily.status, 200);
+  const {data: summary} = await daily.json();
+  assert.ok(summary.count >= 1);
   const post = () => fetch(base + '/finance/createremittance', {
-    method:'POST', headers, body:JSON.stringify({receiptIds:[receipt.id]}),
+    method:'POST', headers, body:JSON.stringify(day),
   });
   const submitted = await Promise.all([post(), post()]);
   assert.ok(submitted.every((response) => [200, 201].includes(response.status)));
   const [remittance, same] = await Promise.all(submitted.map(async (response) => (await response.json()).data));
-  assert.equal(remittance.id, same.id);
-  assert.deepEqual(remittance.methodTotals, { CHECK:'0.00', CASH:'0.00', TRANSFER:'321.00' });
+  assert.equal(remittance.remittance.id, same.remittance.id);
+  assert.deepEqual(remittance.methodTotals, summary.methodTotals);
+  assert.equal(remittance.count, summary.count);
+  assert.equal(remittance.pendingCount, 0);
   const detail = await fetch(base + '/finance/getinvoice/' + invoice.id, {headers});
   assert.equal((await detail.json()).data.receipt.remittanceStatus, 'REMITTED');
 });
@@ -133,16 +140,20 @@ test('exports the issued document snapshots with matching totals and identifiers
     assert.equal(response.headers.get('cache-control'), 'no-store');
     const {data} = await response.json();
     assert.equal(data.type, type);
-    assert.equal(data.totals.total, '321.00');
-    assert.equal(data.totals.vat, '21.00');
-    assert.equal(data.lines.length, 1);
+    if (type !== 'REMITTANCE') {
+      assert.equal(data.totals.total, '321.00');
+      assert.equal(data.totals.vat, '21.00');
+      assert.equal(data.lines.length, 1);
+    }
     // Numbers follow the office forms: invoice/receipt 691100081, billing note 001164, remittance RV-11-0005-69.
     const formats = { INVOICE: /^\d{9}$/, BILLING_NOTE: /^\d{6}$/, RECEIPT: /^\d{9}$/, REMITTANCE: /^RV-\d{2}-\d{4}-\d{2}$/ };
     assert.match(data.documentNo, formats[type]);
     if (type === 'INVOICE') assert.equal(data.jobNo, '90005/' + String(Number(date.slice(0, 4)) + 543).slice(-2));
     if (type === 'REMITTANCE') {
-      assert.equal(data.lines[0].method, 'TRANSFER');
-      assert.equal(data.methodTotals.TRANSFER, '321.00');
+      const line = data.lines.find((item) => item.reference === invoice.receipt.documentNo);
+      assert.ok(line);
+      assert.equal(line.method, 'TRANSFER');
+      assert.equal(line.total, '321.00');
     }
   }
 });

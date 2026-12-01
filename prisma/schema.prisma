@@ -517,12 +517,13 @@ model FinanceReceiptAllocation {
 }
 
 model FinanceRemittance {
-  id           String                  @id @default(uuid())
-  documentNo   String                  @unique
-  issuedDate   String
-  issuedBy     String
-  methodTotals Json
-  lines        FinanceRemittanceLine[]
+  id                String                  @id @default(uuid())
+  documentNo        String                  @unique
+  issuedDate        String
+  receiptIssuedDate String?                 @unique
+  issuedBy          String
+  methodTotals      Json
+  lines             FinanceRemittanceLine[]
 }
 
 model FinanceRemittanceLine {
