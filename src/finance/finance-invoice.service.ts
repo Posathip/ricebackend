@@ -87,7 +87,7 @@ export class FinanceInvoiceService {
         where, skip: (page - 1) * limit, take: limit, orderBy: [{ shippingDateTime: 'desc' }, { jobID: 'desc' }],
         select: {
           ...jobPricingFields, requestID: true, shippingDateTime: true, companyName: true, surveyLocateNameThai: true,
-          financeInvoice: { select: { documentNo: true } },
+          financeInvoice: { select: { id: true, documentNo: true } },
         },
       }),
       this.prisma.request.count({ where }),
@@ -108,6 +108,7 @@ export class FinanceInvoiceService {
       return {
         requestId: job.requestID, jobId: job.jobID!, date: jobDay.format(job.shippingDateTime),
         company: job.companyName, payer: job.payer, location: job.surveyLocateNameThai, jobType: job.jobName,
+        invoiceId: job.financeInvoice?.id ?? null,
         documentNo, status: documentNo ? 'ISSUED' : reason ? 'PENDING' : 'READY', reason,
       };
     });

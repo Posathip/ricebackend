@@ -70,7 +70,7 @@ export class FinanceRegisterService {
             ...window, where,
             select: {
               ...documentFields, paidAt: true, totals: true, dueDate: true,
-              receipt: { select: { documentNo: true } },
+              receipt: { select: { id: true, documentNo: true } },
               lines: { take: 1, select: { invoice: { select: snapshotFields } } },
             },
           }),
@@ -79,6 +79,7 @@ export class FinanceRegisterService {
         return registerPage(results.map(({ lines, paidAt, receipt, ...row }) => ({
           ...row, payer: payerName(lines[0]?.invoice.snapshot ?? null), status: paidAt ? 'PAID' : 'UNPAID',
           receiptNos: receipt ? [receipt.documentNo] : [],
+          receipts: receipt ? [receipt] : [],
         })), page, total);
       }
       case FinanceExportType.RECEIPT: {
