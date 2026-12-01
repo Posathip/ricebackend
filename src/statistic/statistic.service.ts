@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, riceManage } from '@prisma/client';
+import { nonZeroOrNull } from 'src/common/decimal';
 import { PrismaService } from 'prisma/prisma.service';
 import { rethrowAsHttpException } from 'src/common/service-error';
 
@@ -42,8 +43,8 @@ type RiceInfo = Pick<
 >;
 
 interface LicensePrice {
-  pricePerUnit: number | null;
-  exchangeRate: number;
+  pricePerUnit: Prisma.Decimal | null;
+  exchangeRate: Prisma.Decimal;
 }
 
 interface LookupMaps {
@@ -53,7 +54,8 @@ interface LookupMaps {
 }
 
 /** One row of the statistic Excel sheet — keys are the Thai column headers used by the frontend. */
-export type StatisticRow = Record<string, string | number | null | undefined>;
+/** Decimal cells leave the API as numbers (DecimalJsonInterceptor). */
+export type StatisticRow = Record<string, string | number | Prisma.Decimal | null | undefined>;
 
 @Injectable()
 export class StatisticService {
@@ -165,7 +167,7 @@ export class StatisticService {
       'เรือใหญ่': description?.vehicleName,
       'เมืองตราส่ง': description?.destination,
       'ชนิดข้าว EN': riceInfo?.riceNameEng || null,
-      'ปริมาณต่อตัน': description?.netWeightTON || null,
+      'ปริมาณต่อตัน': nonZeroOrNull(description?.netWeightTON),
       T: riceInfo?.riceCodeT || null,
       'CODE 1': riceInfo?.riceCode1 || null,
       '(Space1)': null,

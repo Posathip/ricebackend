@@ -1,7 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Description, Prisma, Request, validate_Check_Weight } from '@prisma/client';
+import { nonZeroOrNull } from 'src/common/decimal';
 import { PrismaService } from 'prisma/prisma.service';
 import { buildLicenseHistory, LicenseHistoryResponse } from 'src/common/license-history';
+import { assertOperationTimeRange, parseOperationTime } from 'src/common/operation-time';
 import { rethrowAsHttpException } from 'src/common/service-error';
 import { UpdateCheckWeightData, ValidateCheckWeightDto } from 'src/dto/recordNoti.dto';
 
@@ -11,6 +13,7 @@ const DEFAULT_CERTIFICATE_MARKS = 'xxxxxxx';
 const COMPANY_SUFFIX_PATTERN = /จำกัด/g;
 const DECIMAL_RADIX = 10;
 const PRISMA_UNIQUE_VIOLATION = 'P2002';
+const PRISMA_TRANSACTION_CONFLICT = 'P2034';
 /** Bulk check-weight processing runs many writes in one transaction — allow more than Prisma's 5s default. */
 const BULK_TRANSACTION_TIMEOUT_MS = 30_000;
 
@@ -69,7 +72,7 @@ export interface MessageDataResponse<T> {
   data: T;
 }
 
-export type CheckWeightDetailResult = CheckWeightDetail & { remainNetWeightKGM: number | null };
+export type CheckWeightDetailResult = CheckWeightDetail & { remainNetWeightKGM: Prisma.Decimal | null };
 
 export type CheckWeightByDateResult = Omit<CheckWeightByDate, 'request'> & {
   request: Partial<CheckWeightByDate['request']> & { companyName: string; companyNameEn: string };
@@ -90,7 +93,7 @@ interface RequestJobFields {
   jobID?: number;
   jobName?: string;
   specialJob?: string | null;
-  staffID?: string;
+  staffID?: string | null;
   startTimeOperation?: Date;
   stopTimeOperation?: Date;
 }
@@ -221,8 +224,8 @@ export class RecordnotificationService {
 
         const newRemain = this.calculateNewRemain(
           checkWeight,
-          bufferRemain.remainNetWeightKGM ?? 0,
-          dto.totalNetWeight || 0,
+          bufferRemain.remainNetWeightKGM ?? new Prisma.Decimal(0),
+          new Prisma.Decimal(dto.totalNetWeight || 0),
         );
 
         const updated = await tx.validate_Check_Weight.update({ where: { checkWeightID }, data: dto });
@@ -249,7 +252,7 @@ export class RecordnotificationService {
     try {
       const result = await this.prisma.$transaction(
         (tx) => this.processCheckWeightsInTransaction(tx, dtoList),
-        { timeout: BULK_TRANSACTION_TIMEOUT_MS },
+        { timeout: BULK_TRANSACTION_TIMEOUT_MS, isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
       console.log('[RecordnotificationService.processCheckWeights] result:', result);
       return result;
@@ -260,6 +263,9 @@ export class RecordnotificationService {
           'RecordnotificationService.processCheckWeights',
           new ConflictException('jobID is already used by another request'),
         );
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === PRISMA_TRANSACTION_CONFLICT) {
+        throw new ConflictException('The jobs changed while they were being saved. Reload and try again.');
       }
       rethrowAsHttpException('RecordnotificationService.processCheckWeights', error);
     }
@@ -286,7 +292,7 @@ export class RecordnotificationService {
         select: { descriptionID: true, checkWeightID: true },
       }),
       tx.request.findMany({ where: { requestID: { in: checkWeightDtos.map((dto) => dto.requestID) } } }),
-      tx.description.findMany({ where: { descriptionID: { in: descriptionIds } } }),
+      tx.description.findMany({ where: { descriptionID: { in: dtoList.map((dto) => dto.descriptionID) } } }),
     ]);
 
     const staffNameById = new Map(staffList.map((staff) => [staff.staffID, staff.staffName]));
@@ -295,6 +301,11 @@ export class RecordnotificationService {
     );
     const requestById = new Map(requests.map((request) => [request.requestID, request]));
     const descriptionById = new Map(descriptions.map((description) => [description.descriptionID, description]));
+    for (const dto of dtoList) {
+      if (descriptionById.get(dto.descriptionID)?.requestId !== dto.requestID) {
+        throw new BadRequestException('Each description must belong to the request being assigned');
+      }
+    }
 
     const dtosToUpdate = checkWeightDtos.filter((dto) => existingCheckWeightIdByDescriptionId.has(dto.descriptionID));
     const dtosToCreate = checkWeightDtos.filter((dto) => !existingCheckWeightIdByDescriptionId.has(dto.descriptionID));
@@ -341,7 +352,7 @@ export class RecordnotificationService {
 
   /**
    * One entry per requestID (several descriptions of the same request usually carry the same values —
-   * the last item wins). Fields that were not sent are left out so they don't overwrite existing values.
+   * conflicting job fields cannot be saved). Fields that were not sent are left out.
    */
   private collectRequestJobFields(dtoList: ValidateCheckWeightDto[]): Map<string, RequestJobFields> {
     const fieldsById = new Map<string, RequestJobFields>();
@@ -351,12 +362,19 @@ export class RecordnotificationService {
         ...(dto.jobName !== undefined && { jobName: dto.jobName }),
         // "" is stored as null — same rule as the check-weight row (`specialJob || null`).
         ...(dto.specialJob !== undefined && { specialJob: dto.specialJob || null }),
-        ...(dto.staffID !== undefined && { staffID: dto.staffID }),
-        ...(dto.startTimeOperation !== undefined && { startTimeOperation: new Date(dto.startTimeOperation) }),
-        ...(dto.stopTimeOperation !== undefined && { stopTimeOperation: new Date(dto.stopTimeOperation) }),
+        // '' means no Checker, same as NULL (staffID is a foreign key since the DB refactor P2).
+        ...(dto.staffID !== undefined && { staffID: dto.staffID || null }),
+        ...(dto.startTimeOperation != null && { startTimeOperation: parseOperationTime(dto.startTimeOperation) }),
+        ...(dto.stopTimeOperation != null && { stopTimeOperation: parseOperationTime(dto.stopTimeOperation) }),
       };
       if (Object.keys(fields).length > 0) {
-        fieldsById.set(dto.requestID, { ...fieldsById.get(dto.requestID), ...fields });
+        const previous = fieldsById.get(dto.requestID);
+        for (const key of Object.keys(fields) as (keyof RequestJobFields)[]) {
+          if (previous?.[key] !== undefined && previous[key]?.valueOf() !== fields[key]?.valueOf()) {
+            throw new BadRequestException(`Conflicting ${key} for request ${dto.requestID}`);
+          }
+        }
+        fieldsById.set(dto.requestID, { ...previous, ...fields });
       }
     }
     return fieldsById;
@@ -394,11 +412,12 @@ export class RecordnotificationService {
 
     const existingById = new Map(existingRequests.map((request) => [request.requestID, request]));
     for (const [requestID, fields] of fieldsById) {
-      const start = fields.startTimeOperation ?? existingById.get(requestID)?.startTimeOperation;
-      const stop = fields.stopTimeOperation ?? existingById.get(requestID)?.stopTimeOperation;
-      if (start && stop && stop.getTime() < start.getTime()) {
-        throw new BadRequestException(`stopTimeOperation must not be earlier than startTimeOperation (request ${requestID})`);
-      }
+      if (fields.startTimeOperation === undefined && fields.stopTimeOperation === undefined) continue;
+      const existing = existingById.get(requestID);
+      assertOperationTimeRange(
+        fields.startTimeOperation ?? existing?.startTimeOperation,
+        fields.stopTimeOperation ?? existing?.stopTimeOperation,
+      );
     }
   }
 
@@ -421,11 +440,11 @@ export class RecordnotificationService {
     staffNameById: Map<string, string | null>,
     description: Description | undefined,
     request: Request | undefined,
-  ): Prisma.validate_Check_WeightUpdateManyMutationInput {
+  ): Prisma.validate_Check_WeightUncheckedUpdateManyInput {
     // Fields from description/request are only overwritten when the source row exists.
     return {
       status: false,
-      staffID: dto.staffID,
+      staffID: dto.staffID || null,
       jobID: dto.jobID,
       note: dto.note,
       statusContinue: dto.statusContinue,
@@ -457,7 +476,7 @@ export class RecordnotificationService {
       descriptionID: dto.descriptionID,
       requestID: dto.requestID,
       status: false,
-      staffID: dto.staffID,
+      staffID: dto.staffID || null,
       jobID: dto.jobID,
       note: dto.note,
       statusContinue: dto.statusContinue,
@@ -465,10 +484,10 @@ export class RecordnotificationService {
       specialJob: dto.specialJob || null,
       vehicleName: description?.vehicleName || null,
       riceName: description?.riceType || null,
-      noOfBags: description?.quantity || null,
-      grossWeight: description?.grossWeight || null,
-      netWeightW: description?.netWeightW || null,
-      netWeightTon: description?.netWeightTON || null,
+      noOfBags: nonZeroOrNull(description?.quantity),
+      grossWeight: nonZeroOrNull(description?.grossWeight),
+      netWeightW: nonZeroOrNull(description?.netWeightW),
+      netWeightTon: nonZeroOrNull(description?.netWeightTON),
       goDown: request?.portName || null,
       time: request?.shippingDateTime || null,
       supplierName: request?.companyName || null,
@@ -487,12 +506,12 @@ export class RecordnotificationService {
    */
   private calculateNewRemain(
     checkWeight: CheckWeightWithRelations,
-    currentRemain: number,
-    newTotalNetWeight: number,
-  ): number {
+    currentRemain: Prisma.Decimal,
+    newTotalNetWeight: Prisma.Decimal,
+  ): Prisma.Decimal {
     const isFirstUpdate = !checkWeight.status;
 
-    if (isFirstUpdate && currentRemain <= 0) {
+    if (isFirstUpdate && currentRemain.lte(0)) {
       throw new BadRequestException(
         'Cannot update check weight data because remainNetWeightKGM is zero or negative',
       );
@@ -500,10 +519,10 @@ export class RecordnotificationService {
 
     const weightToSubtract = isFirstUpdate
       ? newTotalNetWeight
-      : newTotalNetWeight - (checkWeight.totalNetWeight || 0);
-    const newRemain = currentRemain - weightToSubtract;
+      : newTotalNetWeight.minus(checkWeight.totalNetWeight ?? 0);
+    const newRemain = currentRemain.minus(weightToSubtract);
 
-    if (newRemain < 0) {
+    if (newRemain.lt(0)) {
       throw new BadRequestException(
         isFirstUpdate
           ? 'Cannot update: totalNetWeight exceeds remaining remainNetWeightKGM'
@@ -519,9 +538,9 @@ export class RecordnotificationService {
     updated: validate_Check_Weight,
   ): Promise<void> {
     const weights = {
-      totalGrossWeight: updated.totalGrossWeight || 0,
-      totalTareWeight: updated.totalTareWeight || 0,
-      totalNettWeight: updated.totalNetWeight || 0,
+      totalGrossWeight: updated.totalGrossWeight ?? 0,
+      totalTareWeight: updated.totalTareWeight ?? 0,
+      totalNettWeight: updated.totalNetWeight ?? 0,
     };
 
     if (original.status) {
@@ -543,7 +562,7 @@ export class RecordnotificationService {
         portName: request.portName || '',
         destination: description?.destination || '',
         riceType: description?.riceType || '',
-        quantity: description?.quantity || 0,
+        quantity: description?.quantity ?? 0,
         shipper: request.requestBy || '',
         dateCheckWeight: request.requestDate || new Date(),
         marks: DEFAULT_CERTIFICATE_MARKS,

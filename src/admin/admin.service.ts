@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Company, Prisma, goDownGroup, packing, riceManage, staff, surveyName } from '@prisma/client';
+import { Prisma, goDownGroup, packing, riceManage, surveyName } from '@prisma/client';
 import { PrismaService } from 'prisma/prisma.service';
 import { rethrowAsHttpException } from 'src/common/service-error';
 import { CreateCompanyDto, UpdateCompanyDto } from 'src/dto/company.dto';
@@ -26,6 +26,11 @@ const COMPANY_SELECT = {
   companyNameTH: true,
   companyDescription: true,
 } satisfies Prisma.CompanySelect;
+
+const STAFF_DETAIL_SELECT = { ...STAFF_SELECT, createdAt: true, updatedAt: true } satisfies Prisma.staffSelect;
+const COMPANY_DETAIL_SELECT = { ...COMPANY_SELECT, createdAt: true, updatedAt: true } satisfies Prisma.CompanySelect;
+type StaffDetail = Prisma.staffGetPayload<{ select: typeof STAFF_DETAIL_SELECT }>;
+type CompanyDetail = Prisma.CompanyGetPayload<{ select: typeof COMPANY_DETAIL_SELECT }>;
 
 const PACKING_SUMMARY_SELECT = { packingID: true, packingName: true, unit: true } satisfies Prisma.packingSelect;
 const GODOWN_GROUP_SUMMARY_SELECT = {
@@ -155,7 +160,7 @@ export class AdminService {
 
   // ─── Staff ──────────────────────────────────────────────────────────────────
 
-  async createStaff(dto: CreateStaffDto): Promise<staff> {
+  async createStaff(dto: CreateStaffDto): Promise<StaffDetail> {
     console.log('[AdminService.createStaff] email:', dto.email);
     try {
       const lastStaff = await this.prisma.staff.findFirst({
@@ -170,6 +175,7 @@ export class AdminService {
           phone: dto.phone,
           position: dto.position,
         },
+        select: STAFF_DETAIL_SELECT,
       });
       console.log('[AdminService.createStaff] result:', createdStaff.staffID);
       return createdStaff;
@@ -201,11 +207,11 @@ export class AdminService {
     }
   }
 
-  async updateStaff(id: string, dto: UpdateStaffDto): Promise<staff> {
+  async updateStaff(id: string, dto: UpdateStaffDto): Promise<StaffDetail> {
     console.log('[AdminService.updateStaff] id:', id);
     try {
       await this.findStaffOrThrow(id);
-      const updatedStaff = await this.prisma.staff.update({ where: { staffID: id }, data: dto });
+      const updatedStaff = await this.prisma.staff.update({ where: { staffID: id }, data: dto, select: STAFF_DETAIL_SELECT });
       console.log('[AdminService.updateStaff] result:', updatedStaff.staffID);
       return updatedStaff;
     } catch (error) {
@@ -230,11 +236,12 @@ export class AdminService {
     staffNo?: string,
     staffName?: string,
     staffSurname?: string,
-  ): Promise<MessageDataResponse<staff[]>> {
+  ): Promise<MessageDataResponse<StaffDetail[]>> {
     console.log('[AdminService.searchStaff] staffNo:', staffNo, 'staffName:', staffName, 'staffSurname:', staffSurname);
     try {
       const staffList = await this.prisma.staff.findMany({
         where: this.buildStaffSearchWhere(staffNo, staffName, staffSurname),
+        select: STAFF_DETAIL_SELECT,
         orderBy: { createdAt: 'desc' },
       });
       console.log('[AdminService.searchStaff] result count:', staffList.length);
@@ -349,7 +356,7 @@ export class AdminService {
     }
   }
 
-  async getCompanyById(id: string): Promise<MessageDataResponse<Company>> {
+  async getCompanyById(id: string): Promise<MessageDataResponse<CompanyDetail>> {
     console.log('[AdminService.getCompanyById] id:', id);
     try {
       const company = await this.findCompanyOrThrow(id);
@@ -360,10 +367,10 @@ export class AdminService {
     }
   }
 
-  async createCompany(dto: CreateCompanyDto): Promise<MessageDataResponse<Company>> {
+  async createCompany(dto: CreateCompanyDto): Promise<MessageDataResponse<CompanyDetail>> {
     console.log('[AdminService.createCompany] companyNameTH:', dto.companyNameTH);
     try {
-      const company = await this.prisma.company.create({ data: dto });
+      const company = await this.prisma.company.create({ data: dto, select: COMPANY_DETAIL_SELECT });
       console.log('[AdminService.createCompany] result:', company.companyID);
       return { message: 'Created company data complete', data: company };
     } catch (error) {
@@ -371,11 +378,11 @@ export class AdminService {
     }
   }
 
-  async updateCompany(id: string, dto: UpdateCompanyDto): Promise<MessageDataResponse<Company>> {
+  async updateCompany(id: string, dto: UpdateCompanyDto): Promise<MessageDataResponse<CompanyDetail>> {
     console.log('[AdminService.updateCompany] id:', id);
     try {
       await this.findCompanyOrThrow(id);
-      const company = await this.prisma.company.update({ where: { companyID: id }, data: dto });
+      const company = await this.prisma.company.update({ where: { companyID: id }, data: dto, select: COMPANY_DETAIL_SELECT });
       console.log('[AdminService.updateCompany] result:', company.companyID);
       return { message: 'Updated company data complete', data: company };
     } catch (error) {
@@ -396,7 +403,7 @@ export class AdminService {
   }
 
   /** Partial match on the English name (case-insensitive) or the Thai name. */
-  async searchCompanies(companyName?: string): Promise<MessageDataResponse<Company[]>> {
+  async searchCompanies(companyName?: string): Promise<MessageDataResponse<CompanyDetail[]>> {
     console.log('[AdminService.searchCompanies] companyName:', companyName);
     try {
       const companies = await this.prisma.company.findMany({
@@ -409,6 +416,7 @@ export class AdminService {
             }
           : {},
         orderBy: { createdAt: 'desc' },
+        select: COMPANY_DETAIL_SELECT,
       });
       console.log('[AdminService.searchCompanies] result count:', companies.length);
       return { message: 'Search company success', data: companies };
@@ -594,8 +602,8 @@ export class AdminService {
     return rice;
   }
 
-  private async findStaffOrThrow(id: string): Promise<staff> {
-    const staffMember = await this.prisma.staff.findUnique({ where: { staffID: id } });
+  private async findStaffOrThrow(id: string): Promise<StaffDetail> {
+    const staffMember = await this.prisma.staff.findUnique({ where: { staffID: id }, select: STAFF_DETAIL_SELECT });
     if (!staffMember) throw new NotFoundException('Staff not found');
     return staffMember;
   }
@@ -606,8 +614,8 @@ export class AdminService {
     return foundPacking;
   }
 
-  private async findCompanyOrThrow(id: string): Promise<Company> {
-    const company = await this.prisma.company.findUnique({ where: { companyID: id } });
+  private async findCompanyOrThrow(id: string): Promise<CompanyDetail> {
+    const company = await this.prisma.company.findUnique({ where: { companyID: id }, select: COMPANY_DETAIL_SELECT });
     if (!company) throw new NotFoundException('Company not found');
     return company;
   }

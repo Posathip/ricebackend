@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Logger, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CreateOrderDto, UpdateOrderDto, UpdateRequestJobDto } from 'src/dto/request.dto';
 import { CreateSurveyDto } from 'src/dto/user.dto';
@@ -247,7 +248,7 @@ export class TradeController {
       '',
       '- `jobID` ต้องไม่ซ้ำกับ request อื่น (ซ้ำ → 409)',
       '- `staffID` ต้องมีอยู่ในตาราง staff (ไม่มี → 400) — ไม่ได้ผูก relation, ใช้ดึงชื่อมาแสดง',
-      '- `stopTimeOperation` ต้องไม่ก่อน `startTimeOperation` (เทียบกับค่าเดิมใน DB ด้วยถ้าส่งมาแค่ตัวเดียว)',
+      '- `stopTimeOperation` ต้องไม่ก่อน `startTimeOperation` และอยู่วันเดียวกัน เวลาใหม่ต้องตรงชั่วโมงหรือครึ่งชั่วโมง (เทียบกับค่าเดิมถ้าส่งมาแค่ตัวเดียว)',
       '- response คืนค่าล่าสุดของ request พร้อม `staffName` = "staffNo staffName" (format เดียวกับ getrequestbydate)',
     ].join('\n'),
   })
@@ -269,7 +270,7 @@ export class TradeController {
         value: {
           requestID: 'ac0ee0b2-38c5-4a32-b233-5d48fb20861c',
           startTimeOperation: '2026-11-19T08:30:00.000+07:00',
-          stopTimeOperation: '2026-11-19T11:45:00.000+07:00',
+          stopTimeOperation: '2026-11-19T11:30:00.000+07:00',
         },
       },
       unassignStaff: {
@@ -306,8 +307,15 @@ export class TradeController {
     schema: { example: { success: false, message: 'jobID 257 is already used by another request', requestID: '...' } },
   })
   @Put('updaterequestjob')
-  updateRequestJob(@Body() dto: UpdateRequestJobDto): Promise<UpdateRequestJobResponse> {
-    return this.tradeService.updateRequestJob(dto);
+  async updateRequestJob(
+    @Body() dto: UpdateRequestJobDto,
+    @Req() request: FastifyRequest & { user: { id: string } },
+  ): Promise<UpdateRequestJobResponse> {
+    const result = await this.tradeService.updateRequestJob(dto);
+    if (dto.startTimeOperation !== undefined || dto.stopTimeOperation !== undefined || dto.continuationOfId !== undefined) {
+      Logger.log({ jobRequestId: dto.requestID, actorId: request.user.id, requestId: request.id }, 'OperationTime');
+    }
+    return result;
   }
 
   @UseGuards(JwtAuthGuard)

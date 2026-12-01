@@ -47,9 +47,6 @@ export class AuthService {
       await this.prisma.user.create({
         data: {
           email: dto.email,
-          // `password` is @unique in the schema; store the (salted, therefore unique) hash
-          // instead of the shared plaintext default password.
-          password: hashedPassword,
           hashpassword: hashedPassword,
           roleUserLevel: dto.roleUserLevel,
         },
